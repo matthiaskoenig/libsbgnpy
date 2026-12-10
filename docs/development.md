@@ -120,7 +120,7 @@ The tests which query the rendering web service, i.e., `test_render_sbgn` and th
 
 `tests/data` holds the reference maps of the SBGN specifications, one directory per map language. `tests/test_data.py` reads, writes and validates every one of them, so a change to the bindings or to the io is checked against the whole corpus.
 
-`tests/test_examples.py` runs every example of `examples/` in a temporary working directory, which keeps the examples of the documentation working. The tests of `tests/test_image.py` query the rendering web service and therefore require network access.
+`tests/test_examples.py` runs every example of `examples/` in a temporary working directory, which keeps the examples of the documentation working.
 
 ## Linting and formatting
 

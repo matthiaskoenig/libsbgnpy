@@ -4,7 +4,7 @@ This file provides guidance when working with code in this repository.
 
 ## Project
 
-`libsbgnpy` is a python library for the Systems Biology Graphical Notation (SBGN): the python bindings of the SBGN-ML schema plus reading, writing, validation and image rendering of SBGN documents. Pure library, no CLI entry points. Requires python >= 3.11, packaged with hatchling (version is read from `src/libsbgnpy/__init__.py`). Runtime dependencies are `xsdata` (XML binding), `lxml` (schema validation), `requests` (rendering web service), `certifi` (the CA bundle of requests, floor 2026.10.19 for GHSA-6q48-6c7w-9gw2) and `rich` (output of the examples).
+`libsbgnpy` is a python library for the Systems Biology Graphical Notation (SBGN): the python bindings of the SBGN-ML schema plus reading, writing, validation and image rendering of SBGN documents. Pure library, no CLI entry points. Requires python >= 3.11, packaged with hatchling (version is read from `src/libsbgnpy/__init__.py`). Runtime dependencies are `xsdata` (XML binding), `lxml` (schema validation), `httpx2` (rendering web service; it verifies TLS against the certificate store of the operating system, so there is no `certifi` dependency) and `rich` (output of the examples).
 
 ## Commands
 
@@ -53,7 +53,7 @@ The subtle part is the raw XML of `notes` and `extension`: the schema allows arb
 
 Reading keeps a value outside of an enumeration (an unknown glyph class or version) as a string and logs the xsdata `ConverterWarning` instead of emitting it.
 
-**`image.py` - rendering.** `render_sbgn` posts the document to the rendering web service at `RENDER_URL` and writes the returned PNG; it needs network access and is the only module which does.
+**`image.py` - rendering.** `render_sbgn` posts the document to the rendering web service at `RENDER_URL` with an `httpx2` client which does not follow redirects, and writes the returned PNG; it needs network access and is the only module which does. The tests answer the requests with a local HTTP server or an `httpx2.MockTransport` passed to `_client`.
 
 `console.py` (rich console, for scripts and examples) and `log.py` provide the shared output/logging. Modules get their logger from the standard library with `logging.getLogger(__name__)`. The package never configures logging: no handlers, no levels, only a `NullHandler` on the `libsbgnpy` logger; `log.enable_rich_logging()` is the opt-in for scripts. Library code logs, it does not print, and log calls use lazy `%s` formatting rather than f-strings (enforced by ruff `G`).
 

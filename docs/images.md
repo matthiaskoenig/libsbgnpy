@@ -21,7 +21,7 @@ curl -X POST -F file=@"map.sbgn" https://sbml.bioquant.uni-heidelberg.de/layout 
 
 ## Requirements and errors
 
-Rendering needs an internet connection. The service is queried with a timeout of 60 seconds, `requests` raises a `RequestException` if it cannot be reached or answers with an error. If it answers with something else than an image, e.g., the html page of a proxy, or with an image larger than 50 MB, `render_sbgn` raises a `RenderError`, a subclass of `RequestException`. The image file is written atomically, so a failed rendering never leaves a partial file and an existing image stays as it is.
+Rendering needs an internet connection. The service is queried with a timeout of 60 seconds, [httpx2](https://pypi.org/project/httpx2/) raises an `httpx2.HTTPError` if it cannot be reached or answers with an error. If it redirects, answers with something else than an image, e.g., the html page of a proxy, or with an image larger than 50 MB, `render_sbgn` raises a `RenderError`, a subclass of `httpx2.HTTPError`. The image file is written atomically, so a failed rendering never leaves a partial file and an existing image stays as it is.
 
 Only PNG is supported, and the image file has to end in `.png` (in any case); anything else raises a `ValueError` before the request is made.
 

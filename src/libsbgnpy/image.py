@@ -20,7 +20,7 @@ import os
 import tempfile
 from pathlib import Path
 
-import requests
+import httpx2
 
 from libsbgnpy.io import write_sbgn_to_string
 from libsbgnpy.sbgn import Sbgn
@@ -47,8 +47,23 @@ PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 JPEG_SIGNATURE = b"\xff\xd8\xff"
 
 
-class RenderError(requests.RequestException):
-    """The rendering web service answered, but not with an image."""
+class RenderError(httpx2.HTTPError):
+    """The rendering web service answered, but not with an image.
+
+    Attributes:
+        response: the answer of the web service
+    """
+
+    def __init__(self, message: str, *, response: httpx2.Response) -> None:
+        """Create the error from the answer of the web service.
+
+        Args:
+            message: description of the error
+            response: the answer of the web service
+        """
+        super().__init__(message)
+        self.request = response.request
+        self.response = response
 
 
 def render_sbgn(sbgn: Sbgn, image_file: Path, file_format: str = "png") -> None:
@@ -79,7 +94,7 @@ def render_sbgn(sbgn: Sbgn, image_file: Path, file_format: str = "png") -> None:
         ValueError: if the format is not supported or the file has another suffix
         RenderError: if the web service redirects, answers with something else
             than an image, or with an image larger than `RENDER_MAX_BYTES`
-        requests.RequestException: if the web service cannot be reached or fails;
+        httpx2.HTTPError: if the web service cannot be reached or fails;
             `RenderError` is a subclass
     """
     image_file = Path(image_file)
@@ -94,14 +109,19 @@ def render_sbgn(sbgn: Sbgn, image_file: Path, file_format: str = "png") -> None:
         )
 
     xml_bytes = write_sbgn_to_string(sbgn).encode("utf-8")
-    with requests.post(
-        RENDER_URL,
-        files={"file": ("render.sbgn", xml_bytes, "application/xml")},
-        timeout=RENDER_TIMEOUT,
-        stream=True,
-        allow_redirects=False,
-        hooks={"response": _reject_redirect},
-    ) as response:
+    with (
+        _client() as client,
+        client.stream(
+            "POST",
+            RENDER_URL,
+            files={"file": ("render.sbgn", xml_bytes, "application/xml")},
+        ) as response,
+    ):
+        # the body of a redirect is never read, the response is closed on exit
+        if 300 <= response.status_code < 400:
+            raise RenderError(
+                "The rendering web service redirected the request.", response=response
+            )
         response.raise_for_status()
         content_type = response.headers.get("Content-Type", "")
         if not content_type.startswith(f"image/{file_format}"):
@@ -123,36 +143,25 @@ def render_sbgn(sbgn: Sbgn, image_file: Path, file_format: str = "png") -> None:
     logger.info("SBGN rendered: %s", image_file)
 
 
-def _reject_redirect(
-    response: requests.Response, *args: object, **kwargs: object
-) -> requests.Response:
-    """Reject redirects before Requests reads their bodies.
+def _client(transport: httpx2.BaseTransport | None = None) -> httpx2.Client:
+    """Create the client querying the rendering web service.
 
-    Requests consumes a redirect body even with `allow_redirects=False` to
-    prepare the next request. A response hook runs before that happens, keeping
-    the body outside the image size limit from being read into memory. The
-    response must be closed here because the caller has not received it yet.
+    The client does not follow redirects, so the document is only sent to
+    `RENDER_URL`, and waits `RENDER_TIMEOUT` seconds for the web service.
 
     Args:
-        response: response from the rendering web service
-        args: positional arguments supplied by Requests
-        kwargs: request options supplied by Requests
+        transport: transport of the client, the default sends the requests over
+            the network; the tests answer them in memory
 
     Returns:
-        The response if it does not redirect.
-
-    Raises:
-        RenderError: if the web service redirects
+        The client, to be closed by the caller.
     """
-    if 300 <= response.status_code < 400:
-        response.close()
-        raise RenderError(
-            "The rendering web service redirected the request.", response=response
-        )
-    return response
+    return httpx2.Client(
+        timeout=RENDER_TIMEOUT, follow_redirects=False, transport=transport
+    )
 
 
-def _read_limited(response: requests.Response) -> bytes:
+def _read_limited(response: httpx2.Response) -> bytes:
     """Read the body of a streamed response up to `RENDER_MAX_BYTES`.
 
     Args:
@@ -166,7 +175,7 @@ def _read_limited(response: requests.Response) -> bytes:
     """
     chunks: list[bytes] = []
     size = 0
-    for chunk in response.iter_content(chunk_size=64 * 1024):
+    for chunk in response.iter_bytes(chunk_size=64 * 1024):
         size += len(chunk)
         if size > RENDER_MAX_BYTES:
             raise RenderError(
