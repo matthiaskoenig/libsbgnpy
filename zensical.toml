@@ -13,6 +13,13 @@ edit_uri = "edit/develop/docs/"
 extra_javascript = ["playground/scratchpad.mjs"]
 extra_css = ["stylesheets/brand.css", "playground/scratchpad.css", "playground/gallery.css"]
 
+# Keep repository guides out of the public site and its search index.
+exclude_docs = """
+/README.md
+/brand.md
+/development.md
+"""
+
 nav = [
   { "Home" = "index.md" },
   { "Map gallery" = "gallery.md" },
@@ -45,8 +52,6 @@ nav = [
       { "log" = "api/log.md" },
     ] },
   ] },
-  { "Contributing" = "development.md" },
-  { "Logo and colors" = "brand.md" },
 ]
 
 [project.theme]
