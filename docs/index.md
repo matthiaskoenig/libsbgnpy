@@ -20,7 +20,7 @@ Change `Signal` to a new label and inspect the SBGN-ML. Choose **Process descrip
 
 ## Quickstart
 
-The [development version](installation.md#development-version) and the scratchpad share this Python API. The builder chooses a specification, places each glyph around its center and calculates arc endpoints.
+[Install libsbgnpy](installation.md) or run this example in the scratchpad. The builder chooses a specification, places each glyph around its center and calculates arc endpoints.
 
 ```python
 from libsbgnpy import core

@@ -14,6 +14,24 @@
 
 `libsbgn-core` implements [Systems Biology Graphical Notation](https://sbgn.github.io/) document creation, editing and validation in Rust. Use it through native Python, JavaScript and WebAssembly, or the Pyodide scratchpad. The original Python dataclasses remain available.
 
+## Python
+
+Install with `uv add libsbgnpy` or `pip install libsbgnpy`. The platform wheels include the Rust engine. Building from source requires Rust 1.90 or later with Cargo.
+
+```python
+from libsbgnpy import core
+
+m = core.MapBuilder("activity", "AF")
+m.glyph("a", "biological activity", "Signal", x=0, y=0)
+m.glyph("b", "biological activity", "Response", x=180, y=0)
+m.connect("a", "b", "positive influence")
+xml = core.write(m.build())
+assert not core.validate(xml)
+print(xml)
+```
+
+## Rust
+
 Add the Rust crate with `cargo add libsbgn-core`. The [Rust API](https://docs.rs/libsbgn-core/) includes a map builder, a typed document model, XML I/O, schema checks and the libSBGN Schematron basic phase.
 
 ```rust
@@ -30,7 +48,7 @@ fn main() -> Result<(), String> {
 }
 ```
 
-Start with the [core guide](docs/core.md), [JavaScript bindings](js/README.md) or [browser scratchpad](https://matthiaskoenig.github.io/libsbgnpy/pyodide/). To run this checkout, install Rust, then run `uv sync --extra dev` and `cargo test --workspace`. See [development](docs/development.md) to build the scratchpad.
+Start with the [core guide](https://matthiaskoenig.github.io/libsbgnpy/core/), [JavaScript bindings](https://github.com/matthiaskoenig/libsbgnpy/tree/develop/js) or [browser scratchpad](https://matthiaskoenig.github.io/libsbgnpy/pyodide/). To run this checkout, install Rust, then run `uv sync --extra dev` and `cargo test --workspace`. See [development](https://matthiaskoenig.github.io/libsbgnpy/development/) to build the scratchpad.
 
 The documentation is at **[matthiaskoenig.github.io/libsbgnpy](https://matthiaskoenig.github.io/libsbgnpy)**:
 
