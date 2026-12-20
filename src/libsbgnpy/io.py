@@ -1,36 +1,22 @@
-"""Reading and writing of SBGN documents.
+"""Compatibility adapters for the original generated dataclasses.
 
-The functions in this module are the entry points of the package: an SBGN
-document is read into the [`Sbgn`][libsbgnpy.sbgn.Sbgn] object tree of
-`libsbgnpy.sbgn` and serialized back to SBGN-ML with
-[xsdata](https://github.com/tefra/xsdata).
-
-```python
-from pathlib import Path
-
-from libsbgnpy import read_sbgn_from_file, write_sbgn_to_file
-
-sbgn = read_sbgn_from_file(Path("map.sbgn"))
-write_sbgn_to_file(sbgn, Path("map_copy.sbgn"))
-```
+Use libsbgnpy.core for the dictionary API shared with Pyodide. XML parsing,
+serialization and validation of SBGN and Render documents run in Rust.
 """
 
-import copy
-import dataclasses
 import logging
-import warnings
+from dataclasses import is_dataclass
+from enum import Enum
+from functools import cache
 from pathlib import Path
+from typing import Any, TypeVar, get_args, get_origin, get_type_hints
 
 from lxml import etree
-from xsdata.exceptions import ConverterWarning, ParserError
-from xsdata.formats.dataclass.context import XmlContext
+from xsdata.exceptions import ParserError
 from xsdata.formats.dataclass.models.generics import AnyElement
-from xsdata.formats.dataclass.parsers import XmlParser
-from xsdata.formats.dataclass.parsers.config import ParserConfig
-from xsdata.formats.dataclass.parsers.handlers import LxmlEventHandler
-from xsdata.formats.dataclass.serializers import XmlSerializer
-from xsdata.formats.dataclass.serializers.config import SerializerConfig
 
+from libsbgnpy import core
+from libsbgnpy._native import decode
 from libsbgnpy.render import RenderInformation
 from libsbgnpy.sbgn import Sbgn, Sbgnbase
 
@@ -51,15 +37,6 @@ SBGN_NAMESPACES_OLD = (
 #: namespace of the earlier EML render extension, read by upconverting it to
 #: `RENDER_NAMESPACE`
 RENDER_NAMESPACES_OLD = ("http://projects.eml.org/bcb/sbml/render/level2",)
-
-#: attributes of the EML render extension without counterpart in
-#: `RENDER_NAMESPACE`, dropped while upconverting
-RENDER_ATTRIBUTES_OLD = {"linearGradient": ("z1", "z2", "spreadMethod")}
-
-
-def _binding_context() -> XmlContext:
-    """Restrict XML-selected model types to the library's bindings."""
-    return XmlContext(models_package="libsbgnpy.")
 
 
 def _xml_parser(encoding: str | None = None) -> etree.XMLParser:
@@ -112,129 +89,113 @@ def parse_xml(source: str | bytes) -> etree._Element:
     return root
 
 
-def _move_namespaces(
-    node: etree._Element, old: tuple[str, ...], new: str
-) -> etree._Element:
-    """Copy a tree with its elements and attributes moved into a new namespace.
-
-    Only the names and the namespace declarations change, the prefixes, the
-    text, the attribute values, the source lines, comments and processing
-    instructions are copied as they are.
-
-    Args:
-        node: root of the tree
-        old: namespaces to move
-        new: namespace they are moved to
-
-    Returns:
-        The copy of the tree.
-    """
-
-    def moved(name: str) -> str:
-        namespace, _, local = name[1:].partition("}")
-        if name.startswith("{") and namespace in old:
-            return f"{{{new}}}{local}"
-        return name
-
-    copy_node = etree.Element(
-        moved(etree.QName(node).text),
-        nsmap={
-            prefix: new if uri in old else uri for prefix, uri in node.nsmap.items()
-        },
-    )
-    # the lines of the source are kept, the validation errors refer to them;
-    # lxml allows to set them, types-lxml declares them read-only
-    copy_node.sourceline = node.sourceline  # ty: ignore[invalid-assignment]
-    for name, value in node.attrib.items():
-        copy_node.set(moved(name), value)
-    copy_node.text = node.text
-    for child in node:
-        if isinstance(child.tag, str):
-            copy_child = _move_namespaces(child, old, new)
-        else:
-            copy_child = copy.copy(child)
-        copy_child.tail = child.tail
-        copy_node.append(copy_child)
-    return copy_node
+def upconvert(xml_str: str) -> str:
+    """Upgrade SBGN namespace declarations to SBGN-ML 0.3."""
+    return core.upconvert(xml_str)
 
 
 def upconvert_tree(root: etree._Element) -> etree._Element:
-    """Move an SBGN-ML 0.1 or 0.2 tree into the 0.3 namespace.
-
-    Args:
-        root: root element of an SBGN-ML document, see `parse_xml`
-
-    Returns:
-        The tree in the `SBGN_NAMESPACE`, see `upconvert`: a copy for a 0.1 or
-        0.2 document, the tree itself otherwise.
-    """
-    if not any(
-        etree.QName(node).namespace in SBGN_NAMESPACES_OLD
-        for node in root.iter(etree.Element)
-    ):
-        return root
-    return _move_namespaces(root, SBGN_NAMESPACES_OLD, SBGN_NAMESPACE)
+    """Upgrade the namespaces in an lxml tree."""
+    return parse_xml(upconvert(etree.tostring(root, encoding="unicode")))
 
 
-def upconvert(xml_str: str) -> str:
-    """Move a document from the SBGN-ML 0.1 or 0.2 into the 0.3 namespace.
+_NAMES = {
+    "map": "maps",
+    "glyph": "glyphs",
+    "arc": "arcs",
+    "port": "ports",
+    "arcgroup": "arc_groups",
+    "class_value": "kind",
+    "w": "width",
+    "h": "height",
+    "clone": "clone_marker",
+    "next": "waypoints",
+    "extension": "extensions",
+    "list_of_color_definitions": "colors",
+    "list_of_gradient_definitions": "gradients",
+    "list_of_styles": "styles",
+    "g": "graphics",
+    "id_list": "ids",
+    "type_list": "types",
+    "role_list": "roles",
+    "stop": "stops",
+    "stop_color": "color",
+    "vtext_anchor": "vertical_text_anchor",
+}
+_T = TypeVar("_T")
 
-    The bindings are generated from the SBGN-ML 0.3 schema, the earlier
-    versions are read by upconverting the document. Only the names of the
-    elements and attributes are changed, text and attribute values which
-    mention a namespace are left as they are.
 
-    Args:
-        xml_str: SBGN-ML document
+@cache
+def _fields(cls: type) -> list[tuple[str, str, type, bool]]:
+    """Cache the mapping of dataclass names and types to the public model."""
+    result = []
+    for name, hint in get_type_hints(cls).items():
+        many = get_origin(hint) is list
+        inner = get_args(hint)[0] if get_args(hint) else hint
+        key = "control_points" if many and name == "point" else _NAMES.get(name, name)
+        result.append((name, key, inner, many))
+    return result
 
-    Returns:
-        The document in the `SBGN_NAMESPACE`, without XML declaration.
 
-    Raises:
-        lxml.etree.XMLSyntaxError: if the document is no well-formed XML
-    """
-    return etree.tostring(upconvert_tree(parse_xml(xml_str)), encoding="unicode")
+def _bind(cls: type[_T], data: Any) -> _T:
+    """Build the compatibility object tree, retaining unknown enum values."""
+    if issubclass(cls, Enum):
+        try:
+            return cls(data)
+        except ValueError:
+            logger.warning("Unknown %s value %r", cls.__name__, data)
+            return data
+    if not is_dataclass(cls):
+        return data
+    values: dict[str, Any] = {}
+    for name, key, inner, many in _fields(cls):
+        if cls in (Sbgnbase.Notes, Sbgnbase.Extension):
+            values[name] = [element_from_string(xml) for xml in data]
+            continue
+        value = data if isinstance(data, list) else data.get(key)
+        if value is not None:
+            values[name] = (
+                [_bind(inner, item) for item in value] if many else _bind(inner, value)
+            )
+    return cls(**values)
+
+
+def _data(value: Any) -> Any:
+    """Adapt legacy field names and XML wildcards without copying the tree first."""
+    if isinstance(value, Enum):
+        return value.value
+    if isinstance(value, Sbgnbase.Notes):
+        return [element_to_string(entry) for entry in value.w3_org_1999_xhtml_element]
+    if isinstance(value, Sbgnbase.Extension):
+        return [element_to_string(entry) for entry in value.any_element]
+    if isinstance(value, list):
+        return [_data(item) for item in value]
+    if not is_dataclass(value):
+        return value
+    result = {}
+    for name, key, _, _ in _fields(type(value)):
+        field = getattr(value, name)
+        if name in ("color_definition", "linear_gradient", "style"):
+            return _data(field)
+        if field is not None:
+            result[key] = _data(field)
+    return result
+
+
+def _xml(source: str | bytes) -> str:
+    """Keep the original API's treatment of unresolved entities in DTDs."""
+    xml = decode(source) if isinstance(source, bytes) else source
+    if "<!DOCTYPE" in xml:
+        return etree.tostring(parse_xml(xml), encoding="unicode")
+    return xml
 
 
 def _read_sbgn(source: str | bytes) -> Sbgn:
-    """Parse, upconvert, check and bind an SBGN-ML document.
-
-    Args:
-        source: SBGN-ML document, a decoded string or bytes
-
-    Returns:
-        The SBGN document.
-
-    Raises:
-        xsdata.exceptions.ParserError: if the content is no SBGN-ML
-    """
+    """Read an SBGN document into the original bindings."""
     try:
-        root = upconvert_tree(parse_xml(source))
-    except etree.XMLSyntaxError as err:
-        raise ParserError(str(err)) from err
-
-    expected = f"{{{SBGN_NAMESPACE}}}sbgn"
-    if root.tag != expected:
-        raise ParserError(
-            f"The root element of an SBGN-ML document is '{expected}', "
-            f"but is '{root.tag}'."
-        )
-    with warnings.catch_warnings(record=True) as caught:
-        # a value outside of an enumeration is kept as a string, xsdata warns
-        warnings.simplefilter("always", ConverterWarning)
-        try:
-            sbgn = XmlParser(
-                context=_binding_context(), handler=LxmlEventHandler
-            ).parse(root, Sbgn)
-        except TypeError as err:
-            # a required element or attribute is missing, the dataclass rejects it
-            raise ParserError(f"The document is no valid SBGN-ML: {err}") from err
-    for warning in caught:
-        if issubclass(warning.category, ConverterWarning):
-            logger.warning("%s", warning.message)
-        else:
-            warnings.warn(warning.message, warning.category, stacklevel=2)
-    return sbgn
+        return _bind(Sbgn, core.read(_xml(source)))
+    except (ValueError, TypeError, etree.XMLSyntaxError) as err:
+        raise ParserError(f"The document is no valid SBGN-ML: {err}") from err
 
 
 def read_sbgn_from_file(f: Path) -> Sbgn:
@@ -297,95 +258,24 @@ def write_sbgn_to_file(sbgn: Sbgn, f: Path) -> None:
 
 
 def write_sbgn_to_string(sbgn: Sbgn) -> str:
-    """Serialize an SBGN document to an SBGN-ML string.
-
-    The raw XML of the `notes` and `extension` elements is converted into
-    element trees first, see `element_from_string`, so that it is written as
-    markup instead of as escaped text.
-
-    Args:
-        sbgn: SBGN document
-
-    Returns:
-        The SBGN-ML document, indented with two spaces.
-    """
-    sbgn = _with_parsed_raw_xml(sbgn)
-    serializer = XmlSerializer(
-        context=XmlContext(), config=SerializerConfig(indent="  ")
-    )
-    return serializer.render(sbgn, ns_map={None: SBGN_NAMESPACE})
+    """Serialize a dataclass document to SBGN-ML 0.3."""
+    return core.write(_data(sbgn))
 
 
 def read_render_from_string(xml_str: str) -> RenderInformation:
-    """Read render information from a string.
-
-    Render information is stored in the `extension` of an SBGN element, see
-    `libsbgnpy.render`.
-
-    The string is already decoded, so any encoding declared in it is ignored.
-
-    Args:
-        xml_str: `renderInformation` document
-
-    Returns:
-        The render information.
-
-    Raises:
-        xsdata.exceptions.ParserError: if the content is no render information
-    """
+    """Read Render information with the Rust XML reader."""
     try:
-        root = parse_xml(xml_str)
-    except etree.XMLSyntaxError as err:
-        raise ParserError(str(err)) from err
-    return _bind_render(root)
-
-
-def _bind_render(root: etree._Element) -> RenderInformation:
-    """Bind parsed render XML to its data model.
-
-    Args:
-        root: root element of the render information
-
-    Returns:
-        The render information.
-
-    Raises:
-        xsdata.exceptions.ParserError: if the content is no render information
-    """
-    parser = XmlParser(
-        context=_binding_context(),
-        handler=LxmlEventHandler,
-        config=ParserConfig(
-            fail_on_converter_warnings=False,
-            fail_on_unknown_attributes=True,
-            fail_on_unknown_properties=True,
-        ),
-    )
-    try:
-        return parser.parse(root, RenderInformation)
-    except TypeError as err:
-        raise ParserError(
-            f"The document is no valid render information: {err}"
-        ) from err
+        return _bind(RenderInformation, core.read_render(_xml(xml_str)))
+    except (ValueError, TypeError, etree.XMLSyntaxError) as err:
+        message = str(err)
+        if "never closed" in message:
+            message = f"Premature end: {message}"
+        raise ParserError(message) from err
 
 
 def write_render_to_string(render_info: RenderInformation) -> str:
-    """Serialize render information to a string.
-
-    The result is written without an XML declaration and without a namespace
-    prefix, so that it can be stored in the `extension` of an SBGN element.
-
-    Args:
-        render_info: render information
-
-    Returns:
-        The `renderInformation` document.
-    """
-    serializer = XmlSerializer(
-        context=XmlContext(),
-        config=SerializerConfig(indent="  ", xml_declaration=False),
-    )
-    return serializer.render(render_info, ns_map={None: RENDER_NAMESPACE})
+    """Write a Render information extension."""
+    return core.write_render(_data(render_info))
 
 
 def element_to_string(element: object) -> str:
@@ -528,48 +418,6 @@ def _node_to_element(node: etree._Element) -> AnyElement:
     )
 
 
-def _with_parsed_raw_xml(sbgn: Sbgn) -> Sbgn:
-    """Copy an SBGN document with the raw XML of its elements parsed.
-
-    The `notes` and `extension` elements hold arbitrary XML, which is set as a
-    string but has to be serialized as markup. The document is copied, so that
-    the document of the caller is left as it is.
-
-    Args:
-        sbgn: SBGN document
-
-    Returns:
-        A copy of the document, with every raw XML string parsed.
-    """
-    sbgn = copy.deepcopy(sbgn)
-    _parse_raw_xml(sbgn)
-    return sbgn
-
-
-def _parse_raw_xml(obj: object) -> None:
-    """Parse the raw XML of the `notes` and `extension` elements of a subtree.
-
-    Args:
-        obj: object of the SBGN document to walk
-    """
-    if isinstance(obj, Sbgnbase.Notes):
-        obj.w3_org_1999_xhtml_element = [
-            element_from_string(element) if isinstance(element, str) else element
-            for element in obj.w3_org_1999_xhtml_element
-        ]
-    elif isinstance(obj, Sbgnbase.Extension):
-        obj.any_element = [
-            element_from_string(element) if isinstance(element, str) else element
-            for element in obj.any_element
-        ]
-    elif isinstance(obj, list):
-        for item in obj:
-            _parse_raw_xml(item)
-    elif dataclasses.is_dataclass(obj) and not isinstance(obj, type):
-        for field in dataclasses.fields(obj):
-            _parse_raw_xml(getattr(obj, field.name))
-
-
 def read_render_from_extension(
     extension: Sbgnbase.Extension | None,
 ) -> RenderInformation | None:
@@ -595,31 +443,11 @@ def read_render_from_extension(
     if extension is None:
         return None
 
-    qname = f"{{{RENDER_NAMESPACE}}}renderInformation"
-    for element in extension.any_element:
-        root = parse_xml(element_to_string(element))
-        if etree.QName(root).namespace in RENDER_NAMESPACES_OLD:
-            root = _upconvert_render(root)
-        if root.tag == qname:
-            return _bind_render(root)
-    return None
-
-
-def _upconvert_render(root: etree._Element) -> etree._Element:
-    """Upconvert render information of the EML render extension.
-
-    Args:
-        root: `renderInformation` element in a namespace of
-            `RENDER_NAMESPACES_OLD`
-
-    Returns:
-        A copy in the `RENDER_NAMESPACE`, without the attributes of
-        `RENDER_ATTRIBUTES_OLD`.
-    """
-    root = _move_namespaces(root, RENDER_NAMESPACES_OLD, RENDER_NAMESPACE)
-    for tag, attributes in RENDER_ATTRIBUTES_OLD.items():
-        for node in root.iter(f"{{{RENDER_NAMESPACE}}}{tag}"):
-            for name in attributes:
-                if node.attrib.pop(name, None) is not None:
-                    logger.debug("Render attribute '%s' of '%s' dropped", name, tag)
-    return root
+    fragments = [element_to_string(entry) for entry in extension.any_element]
+    try:
+        data = core.render_from_extension(fragments)
+    except ValueError as exc:
+        for xml in fragments:
+            parse_xml(xml)
+        raise ParserError(str(exc)) from exc
+    return None if data is None else _bind(RenderInformation, data)

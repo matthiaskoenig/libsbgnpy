@@ -1,0 +1,29 @@
+{
+  "name": "libsbgn-wasm",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "exports": "./index.mjs",
+  "files": [
+    "index.mjs",
+    "index.d.mts",
+    "runtime"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test --test-reporter=dot test/*.test.mjs",
+    "test:browser": "node test/browser.mjs"
+  },
+  "devDependencies": {
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/lang-python": "6.2.1",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.3",
+    "@lezer/highlight": "1.2.5",
+    "@lezer/xml": "1.0.7",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.1",
+    "pyodide": "314.0.8"
+  }
+}

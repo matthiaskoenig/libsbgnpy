@@ -41,10 +41,23 @@ jobs:
         # `--locked` refuses to update the lock: a change of the dependencies
         # in pyproject.toml has to come with the `uv lock` which records it
         run: uv sync --locked --extra dev
+      - name: Build and test the WASM package and Pyodide scratchpad
+        run: |
+          rustup target add wasm32-unknown-unknown
+          npm ci --prefix js
+          npm run build --prefix js
+          npm test --prefix js
       - name: Build the documentation
         # the API reference is rendered from the docstrings by mkdocstrings,
         # so the package has to be importable
         run: uv run zensical build --clean
+      - name: Exercise the built scratchpad in Chromium
+        run: |
+          python -m http.server 8000 --bind 127.0.0.1 --directory site &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:8000/pyodide/ -o /dev/null
+          CHROMIUM="$(command -v google-chrome)" npm run test:browser --prefix js
       - name: Generate the agent facing files
         # llms.txt, llms-full.txt and the markdown of every page
         run: uv run python scripts/llms_txt.py

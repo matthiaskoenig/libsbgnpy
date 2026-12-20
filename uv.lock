@@ -369,6 +369,7 @@ wheels = [
 
 [[package]]
 name = "libsbgnpy"
+version = "0.8.0"
 source = { editable = "." }
 dependencies = [
     { name = "httpx2" },

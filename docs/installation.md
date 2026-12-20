@@ -41,7 +41,7 @@ To work on the repository itself, with the test and documentation tooling, see [
 
 ## Dependencies
 
-The package depends on [xsdata](https://github.com/tefra/xsdata), which reads and writes the SBGN-ML documents, [lxml](https://lxml.de/), which validates them against the schema, [httpx2](https://pypi.org/project/httpx2/), which queries the rendering web service and verifies its certificate against the certificate store of the operating system, and [rich](https://rich.readthedocs.io/), which formats the output of the examples. `lxml` ships wheels for all common platforms, so no compiler is needed.
+Platform wheels include the Rust engine. A source build, including a Git checkout, requires Rust 1.90 or later with Cargo. The Python compatibility API uses xsdata dataclasses and lxml for wildcard XML and legacy parsing. The existing remote image client uses httpx2. Rich formats example output. The browser [scratchpad](pyodide.md) runs without a local installation.
 
 ## Logging
 

@@ -1,6 +1,9 @@
-![libsbgnpy logo](https://github.com/matthiaskoenig/libsbgnpy/raw/develop/docs/images/libsbgnpy.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/matthiaskoenig/libsbgnpy/develop/docs/images/brand/logo-dark.svg">
+  <img src="https://raw.githubusercontent.com/matthiaskoenig/libsbgnpy/develop/docs/images/brand/logo.svg" alt="libsbgnpy" width="358">
+</picture>
 
-# libsbgnpy: python library for SBGN
+# libsbgnpy and libsbgn-core
 
 [![GitHub Actions CI/CD Status](https://github.com/matthiaskoenig/libsbgnpy/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/matthiaskoenig/libsbgnpy/actions/workflows/ci-cd.yml)
 [![Documentation](https://img.shields.io/badge/docs-libsbgnpy-3f51b5.svg)](https://matthiaskoenig.github.io/libsbgnpy)
@@ -9,7 +12,25 @@
 [![MIT License](https://img.shields.io/pypi/l/libsbgnpy.svg)](https://opensource.org/licenses/MIT)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.597155.svg)](https://doi.org/10.5281/zenodo.597155)
 
-`libsbgnpy` is a python library to work with the [Systems Biology Graphical Notation (SBGN)](https://sbgn.github.io/). It provides the python bindings of the SBGN-ML schema, generated with [xsdata](https://github.com/tefra/xsdata), and reads, writes, validates and renders SBGN documents.
+`libsbgn-core` implements [Systems Biology Graphical Notation](https://sbgn.github.io/) document creation, editing and validation in Rust. Use it through native Python, JavaScript and WebAssembly, or the Pyodide scratchpad. The original Python dataclasses remain available.
+
+Add the Rust crate with `cargo add libsbgn-core`. The [Rust API](https://docs.rs/libsbgn-core/) includes a map builder, a typed document model, XML I/O, schema checks and the libSBGN Schematron basic phase.
+
+```rust
+use libsbgn_core::{MapBuilder, validate, write};
+
+fn main() -> Result<(), String> {
+    let mut m = MapBuilder::new("activity", "AF")?;
+    m.glyph("a", "biological activity", "Signal", 0., 0.)?;
+    m.glyph("b", "biological activity", "Response", 180., 0.)?;
+    m.connect("a", "b", "positive influence")?;
+    let xml = write(&m.build())?;
+    assert!(validate(&xml).is_empty());
+    Ok(())
+}
+```
+
+Start with the [core guide](docs/core.md), [JavaScript bindings](js/README.md) or [browser scratchpad](https://matthiaskoenig.github.io/libsbgnpy/pyodide/). To run this checkout, install Rust, then run `uv sync --extra dev` and `cargo test --workspace`. See [development](docs/development.md) to build the scratchpad.
 
 The documentation is at **[matthiaskoenig.github.io/libsbgnpy](https://matthiaskoenig.github.io/libsbgnpy)**:
 

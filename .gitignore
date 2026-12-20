@@ -30,3 +30,11 @@ docs/superpowers/
 # documentation, built by the `documentation` workflow
 site/
 _site/
+
+# Rust, native Python and browser bundles
+/target/
+/src/libsbgnpy/_native*.so
+/src/libsbgnpy/_native*.pyd
+/js/node_modules/
+/js/runtime/
+/docs/playground/runtime/
