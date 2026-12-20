@@ -62,7 +62,7 @@ from libsbgnpy.specification import (
 from libsbgnpy.validator import validate, validate_xsd
 
 __author__ = "Matthias Koenig"
-__version__ = "0.8.0"
+__version__ = "0.9.0"
 
 # the package does not configure logging, see `libsbgnpy.log`
 logging.getLogger(__name__).addHandler(logging.NullHandler())

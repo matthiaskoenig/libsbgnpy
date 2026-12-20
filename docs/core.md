@@ -1,6 +1,6 @@
 # Working with the Rust core
 
-`libsbgn-core` reads and writes SBGN-ML, resolves specification versions and validates maps. Python, Pyodide and JavaScript use the same Rust engine. Try the [browser scratchpad](pyodide.md) or start with a local [development installation](development.md#setup-development-environment).
+`libsbgn-core` reads and writes SBGN-ML, resolves specification versions and validates maps. Python, Pyodide and JavaScript use the same Rust engine. Try the [browser scratchpad](pyodide.md) or [install libsbgnpy](installation.md) 0.9.0 or later.
 
 ## Create and edit a map
 
