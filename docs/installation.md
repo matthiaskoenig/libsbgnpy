@@ -41,7 +41,7 @@ To work on the repository itself, with the test and documentation tooling, see [
 
 ## Dependencies
 
-Platform wheels include the Rust engine. A source build, including a Git checkout, requires Rust 1.90 or later with Cargo. The Python compatibility API uses xsdata dataclasses and lxml for wildcard XML and legacy parsing. The existing remote image client uses httpx2. Rich formats example output. The browser [scratchpad](pyodide.md) runs without a local installation.
+Platform wheels include the Rust engine. A source build, including a Git checkout, requires Rust 1.90 or later with Cargo. The Python compatibility API uses xsdata dataclasses and lxml for wildcard XML and legacy parsing. Since 0.10.0, libsbgnpy draws PNG and SVG images locally with Rust. Rich formats example output. The browser [scratchpad](pyodide.md) runs without a local installation.
 
 ## Logging
 

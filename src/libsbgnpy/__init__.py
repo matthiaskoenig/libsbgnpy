@@ -31,6 +31,8 @@ from libsbgnpy.render import (
     RenderInformation,
     Style,
 )
+from libsbgnpy.rendering import png as render_png
+from libsbgnpy.rendering import svg as render_svg
 from libsbgnpy.sbgn import (
     Arc,
     ArcClass,
@@ -109,7 +111,9 @@ __all__ = [
     "read_render_from_string",
     "read_sbgn_from_file",
     "read_sbgn_from_string",
+    "render_png",
     "render_sbgn",
+    "render_svg",
     "validate",
     "validate_schema",
     "validate_schematron",

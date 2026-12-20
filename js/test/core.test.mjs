@@ -61,3 +61,18 @@ test("build maps in a single native operation", () => {
   assert.deepEqual(sbgn.validate(sbgn.write(doc)), []);
   assert.throws(() => builder.connect("a", "absent", "negative influence").build(), /Unknown endpoint/);
 });
+
+test("render bytes survive WASM reuse, preserve geometry and reject unsafe styles", () => {
+  const svg = sbgn.renderSvg(model, {mapId: "m", theme: "publication", styles: {g1: {fill: "#16ac8a"}}});
+  assert.match(svg, /data-sbgn-id="g1"/);
+  assert.match(svg, /#16ac8a/);
+  assert.match(svg, /β &amp;.*γ/);
+  const bytes = sbgn.renderPng(model, {width: 312});
+  assert.ok(bytes instanceof Uint8Array);
+  assert.throws(() => sbgn.renderSvg(model, {styles: {g1: {fill: "url(file:///test)"}}}), SbgnError);
+  assert.throws(() => sbgn.renderPng(model, {width: 20000}), /too large/);
+  assert.throws(() => sbgn.renderSvg(model, {padding: NaN}), TypeError);
+  assert.equal(new DataView(bytes.buffer).getUint32(16), 312);
+  assert.deepEqual([...bytes.slice(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  assert.match(sbgn.renderSvg(model), /<svg/);
+});

@@ -11,10 +11,11 @@ repo_name = "matthiaskoenig/libsbgnpy"
 edit_uri = "edit/develop/docs/"
 
 extra_javascript = ["playground/scratchpad.mjs"]
-extra_css = ["stylesheets/brand.css", "playground/scratchpad.css"]
+extra_css = ["stylesheets/brand.css", "playground/scratchpad.css", "playground/gallery.css"]
 
 nav = [
   { "Home" = "index.md" },
+  { "Map gallery" = "gallery.md" },
   { "Browser scratchpad" = "pyodide.md" },
   { "Installation" = "installation.md" },
   { "User guide" = [
@@ -38,6 +39,7 @@ nav = [
       { "specification" = "api/specification.md" },
       { "validator" = "api/validator.md" },
       { "schematron" = "api/schematron.md" },
+      { "rendering" = "api/rendering.md" },
       { "image" = "api/image.md" },
       { "console" = "api/console.md" },
       { "log" = "api/log.md" },

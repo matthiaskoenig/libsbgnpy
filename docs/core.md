@@ -64,7 +64,7 @@ Python dictionaries and JavaScript objects share the following names. Rust expos
 | `next` and nested `point` | `waypoints`, `control_points` | Intermediate arc points and Bézier controls. The end point can also carry control points. |
 | `notes`, `extension` | `notes`, `extensions` | Lists of standalone XML strings with their namespace bindings |
 
-Use `core.render_from_extension(m.get("extensions", []))` to find style data. Render information uses flat `colors`, `gradients` and `styles` lists. `read_render` and `write_render` convert this data to and from XML. The core has no image renderer.
+Use `core.render_from_extension(m.get("extensions", []))` to find style data. Render information uses flat `colors`, `gradients` and `styles` lists. `read_render` and `write_render` convert this data to and from XML. The separate [Rust renderer](images.md) uses these styles to draw SVG and PNG images.
 
 The [typed JavaScript definitions](https://github.com/matthiaskoenig/libsbgnpy/blob/develop/js/index.d.mts) describe the full object shape. Existing Python programs can keep using the [generated dataclasses](maps.md) and file functions. Their XML and validation operations now call Rust. The Python compatibility layer translates enum and field names, raw XML trees, exceptions and logging.
 

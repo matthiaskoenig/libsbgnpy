@@ -42,16 +42,33 @@ pub extern "C" fn sbgn_alloc(len: usize) -> *mut u8 {
 /// Consume the request once. Returns the response length, or zero on ABI failure.
 #[unsafe(no_mangle)]
 pub extern "C" fn sbgn_run() -> usize {
+    run(false)
+}
+
+/// Return the byte count, negated for a UTF-8 diagnostic. Output is valid until release.
+#[unsafe(no_mangle)]
+pub extern "C" fn sbgn_render() -> i32 {
+    run(true) as i32
+}
+
+fn run(render: bool) -> usize {
     let Buffer::Input(input) = BUFFER.take() else {
         return 0;
     };
     let Ok(json) = String::from_utf8(input) else {
         return 0;
     };
-    let output = libsbgn_core::request(&json).into_bytes();
+    let (output, failed) = if render {
+        match libsbgn_render::render_bytes(&json) {
+            Ok(data) => (data, false),
+            Err(error) => (error.into_bytes(), true),
+        }
+    } else {
+        (libsbgn_core::request(&json).into_bytes(), false)
+    };
     let len = output.len();
     BUFFER.set(Buffer::Output(output));
-    len
+    if failed { len.wrapping_neg() } else { len }
 }
 
 /// Valid only until the next allocation, run, or release.

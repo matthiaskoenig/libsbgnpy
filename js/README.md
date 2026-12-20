@@ -35,6 +35,18 @@ severity, code, message, element ID and one-based source coordinates.
 - `readRender`, `writeRender` and `validateRender` handle Render extension XML.
 - [Type declarations](index.d.mts) describe the data model.
 
+## Draw a map
+
+```js
+const svg = sbgn.renderSvg(document, {theme: "publication"});
+const png = sbgn.renderPng(document, {width: 1200, styles: {a: {fill: "#f8c79e"}}});
+```
+
+Both methods run locally in the same WASM module. SVG is a string and PNG is
+a standalone `Uint8Array`. The first map is drawn unless you supply `mapId`.
+Use `background: "transparent"` to omit the canvas. Redistribution should
+include the license notices in `runtime/`.
+
 ## Build and test
 
 From the repository root with Rust and Node.js 22 or newer installed, run

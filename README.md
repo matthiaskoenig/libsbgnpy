@@ -30,6 +30,21 @@ assert not core.validate(xml)
 print(xml)
 ```
 
+### Local images
+
+Browse the [map gallery](https://matthiaskoenig.github.io/libsbgnpy/gallery/) to preview and download rendered examples.
+
+The independent `libsbgn-render` crate draws existing map coordinates as SVG or PNG.
+The [rendering guide](https://matthiaskoenig.github.io/libsbgnpy/images/) covers themes, styling and image resolution.
+
+```python
+from libsbgnpy import rendering, render_sbgn
+
+doc = core.read(xml)
+svg = rendering.svg(doc, theme="publication")
+render_sbgn(doc, "activity.png", width=1200)
+```
+
 ## Rust
 
 Add the Rust crate with `cargo add libsbgn-core`. The [Rust API](https://docs.rs/libsbgn-core/) includes a map builder, a typed document model, XML I/O, schema checks and the libSBGN Schematron basic phase.

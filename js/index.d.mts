@@ -104,7 +104,36 @@ export interface MapBuilder {
   build(): Document;
 }
 
+export interface DrawStyle {
+  fill?: string;
+  stroke?: string;
+  stroke_width?: number;
+  font_size?: number;
+  font_color?: string;
+  font_family?: string;
+  font_style?: string;
+  font_weight?: string;
+  opacity?: number;
+  dash?: string;
+  fill_rule?: "evenodd" | "nonzero";
+  text_anchor?: "start" | "middle" | "end";
+  vertical_text_anchor?: "top" | "middle" | "bottom" | "baseline";
+}
+
+export interface RenderOptions {
+  mapId?: string;
+  theme?: "default" | "light" | "dark" | "colorful" | "publication";
+  width?: number;
+  scale?: number;
+  padding?: number;
+  background?: string;
+  styles?: Record<string, DrawStyle>;
+}
+
 export interface LibSbgn {
+  renderSvg(document: Document, options?: RenderOptions): string;
+  renderPng(document: Document, options?: RenderOptions): Uint8Array;
+  renderBytes(json: string): Uint8Array;
   mapBuilder(id: string, language?: string): MapBuilder;
   request(json: string): string;
   run(request: {op: string; xml?: string; document?: object}): unknown;

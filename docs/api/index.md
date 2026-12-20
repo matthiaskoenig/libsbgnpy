@@ -20,7 +20,8 @@ The python bindings of the SBGN-ML schemas, generated with [xsdata](https://gith
 | [specification](specification.md) | versions and vocabularies of the SBGN specifications, the checks beyond the schema |
 | [validator](validator.md) | validation against the schema and the SBGN specifications |
 | [schematron](schematron.md) | validation against the schematron rules of the SBGN languages |
-| [image](image.md) | rendering of a map as an image |
+| [rendering](rendering.md) | local SVG and PNG rendering |
+| [image](image.md) | save a local PNG or SVG with `render_sbgn` |
 
 ## Output of the package
 

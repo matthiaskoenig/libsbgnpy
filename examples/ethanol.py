@@ -5,7 +5,7 @@ reaction: first the glyphs, then the arcs, and finally the render information
 which colours the map. Every step is written and rendered, so the three images
 show how the map grows.
 
-Rendering requires an internet connection, see `libsbgnpy.image`.
+All three images are drawn locally with the Rust renderer.
 
 ```bash
 python examples/ethanol.py

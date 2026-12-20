@@ -1,231 +1,112 @@
-"""Test the rendering of SBGN documents as images.
+"""Exercise the public file API with real local renders."""
 
-The rendering uses a web service. The tests of the behavior run against a
-local HTTP server; `test_render_sbgn` queries the real service, it is marked as
-`network` and deselected by default, run it with `pytest -m network`.
-"""
-
-import threading
-from collections.abc import Iterator
-from http.server import BaseHTTPRequestHandler, HTTPServer
+import socket
 from pathlib import Path
+from struct import unpack
 
-import httpx2
 import pytest
+from lxml import etree
 
-from libsbgnpy import Sbgn, read_sbgn_from_file, render_sbgn
-from libsbgnpy import image as image_module
-from libsbgnpy.image import JPEG_SIGNATURE, PNG_SIGNATURE, RenderError
+from libsbgnpy import (
+    RenderError,
+    Sbgn,
+    core,
+    read_sbgn_from_file,
+    render_sbgn,
+    rendering,
+)
 
-#: the SBGN documents the examples read
-EXAMPLES_SBGN_DIR = Path(__file__).parent.parent / "examples" / "sbgn"
-
-PNG = PNG_SIGNATURE + b"png content"
-
-
-class Service:
-    """A local stand-in for the rendering web service."""
-
-    def __init__(self) -> None:
-        """Answer with a PNG until told otherwise."""
-        self.status = 200
-        self.content_type = "image/png"
-        self.body = PNG
-        self.requests: list[bytes] = []
-
-
-@pytest.fixture
-def service(monkeypatch: pytest.MonkeyPatch) -> Iterator[Service]:
-    """Serve the rendering requests locally."""
-    state = Service()
-
-    class Handler(BaseHTTPRequestHandler):
-        def do_POST(self) -> None:
-            state.requests.append(self.rfile.read(int(self.headers["Content-Length"])))
-            self.send_response(state.status)
-            self.send_header("Content-Type", state.content_type)
-            self.send_header("Content-Length", str(len(state.body)))
-            self.end_headers()
-            self.wfile.write(state.body)
-
-        def log_message(self, format: str, *args: object) -> None:
-            pass
-
-    server = HTTPServer(("127.0.0.1", 0), Handler)
-    thread = threading.Thread(
-        target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
-    )
-    thread.start()
-    monkeypatch.setattr(
-        image_module, "RENDER_URL", f"http://127.0.0.1:{server.server_port}/layout"
-    )
-    yield state
-    server.shutdown()
-    server.server_close()
-
-
-class RedirectBody(httpx2.SyncByteStream):
-    """Body of a redirect, which must be closed without being read."""
-
-    def __init__(self) -> None:
-        """Start open."""
-        self.closed = False
-
-    def __iter__(self) -> Iterator[bytes]:
-        """Fail if the body of a redirect is read before it is rejected."""
-        raise AssertionError("The redirect body must not be read.")
-
-    def close(self) -> None:
-        """Record that the body was closed."""
-        self.closed = True
+ADH = Path(__file__).parent.parent / "examples/sbgn/adh.sbgn"
 
 
 @pytest.fixture
 def sbgn() -> Sbgn:
-    """ADH example document."""
-    return read_sbgn_from_file(EXAMPLES_SBGN_DIR / "adh.sbgn")
+    """Load a legacy dataclass document."""
+    return read_sbgn_from_file(ADH)
 
 
-@pytest.mark.network
-def test_render_sbgn(tmp_path: Path, sbgn: Sbgn) -> None:
-    """An SBGN document is rendered to a PNG by the web service."""
-    f_png = tmp_path / "test.png"
-    render_sbgn(sbgn, f_png)
+@pytest.fixture(autouse=True)
+def offline(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No map should leave the machine, even as a fallback."""
 
-    assert f_png.read_bytes().startswith((PNG_SIGNATURE, JPEG_SIGNATURE))
+    def fail(*args: object, **kwargs: object) -> None:
+        pytest.fail("Rendering attempted network access")
 
-
-def test_render_sbgn_local(tmp_path: Path, sbgn: Sbgn, service: Service) -> None:
-    """The document is posted and the returned PNG is written."""
-    f_png = tmp_path / "test.png"
-    render_sbgn(sbgn, f_png)
-
-    assert f_png.read_bytes() == PNG
-    assert b"http://sbgn.org/libsbgn/0.3" in service.requests[0]
+    monkeypatch.setattr(socket, "getaddrinfo", fail)
+    monkeypatch.setattr(socket.socket, "connect", fail)
 
 
-def test_render_sbgn_uppercase_suffix(
-    tmp_path: Path, sbgn: Sbgn, service: Service
-) -> None:
-    """The suffix of the image file is checked case insensitively."""
-    f_png = tmp_path / "test.PNG"
-    render_sbgn(sbgn, f_png)
+@pytest.mark.parametrize("suffix", ["png", "PNG", "svg", "SVG"])
+def test_render_sbgn(tmp_path: Path, sbgn: Sbgn, suffix: str) -> None:
+    """The extension selects real PNG or SVG output without requiring HTTP."""
+    path = tmp_path / f"map.{suffix}"
+    render_sbgn(sbgn, path, width=600)
+    if suffix.lower() == "png":
+        image = path.read_bytes()
+        assert image.startswith(b"\x89PNG\r\n\x1a\n")
+        assert unpack(">I", image[16:20])[0] == 600
+        assert image == rendering.png(sbgn, width=600)
+    else:
+        root = etree.parse(str(path)).getroot()
+        assert root.tag == "{http://www.w3.org/2000/svg}svg"
+        assert root.get("width") == "600"
+        assert path.read_text() == rendering.svg(sbgn, width=600)
 
-    assert f_png.read_bytes() == PNG
+
+def test_dictionary_and_explicit_format(tmp_path: Path) -> None:
+    """Accept string paths and positional file_format as well as native options."""
+    path = tmp_path / "out.SVG"
+    doc = core.read(ADH.read_text())
+    render_sbgn(doc, str(path), "svg", theme="dark")
+    assert path.read_text() == core.render_svg(doc, theme="dark")
+    render_sbgn(doc, path, file_format="SVG", background="transparent")
+    assert path.read_text() == core.render_svg(doc, background="transparent")
 
 
 @pytest.mark.parametrize(
-    ("content_type", "body", "match"),
+    "filename,fmt,match",
     [
-        ("text/html", b"<html>maintenance</html>", "instead of an image"),
-        ("image/png", b"<html>no png</html>", "returned no image"),
+        ("map.jpg", None, "Unsupported image format"),
+        ("map", None, "Unsupported image format"),
+        ("map.png", "pdf", "Unsupported image format"),
+        ("map.svg", "png", "must end in"),
     ],
 )
-def test_render_sbgn_no_image(
-    tmp_path: Path,
-    sbgn: Sbgn,
-    service: Service,
-    content_type: str,
-    body: bytes,
-    match: str,
+def test_invalid_format(
+    tmp_path: Path, sbgn: Sbgn, filename: str, fmt: str | None, match: str
 ) -> None:
-    """An answer which is no PNG raises and leaves an existing file as it is."""
-    service.content_type = content_type
-    service.body = body
-    f_png = tmp_path / "test.png"
-    f_png.write_bytes(b"previous")
-
-    with pytest.raises(RenderError, match=match):
-        render_sbgn(sbgn, f_png)
-    assert f_png.read_bytes() == b"previous"
-    assert [f.name for f in tmp_path.iterdir()] == ["test.png"]
+    """Invalid formats and mismatched suffixes cannot overwrite a file."""
+    path = tmp_path / filename
+    path.write_bytes(b"original")
+    with pytest.raises(ValueError, match=match):
+        render_sbgn(sbgn, path, fmt)
+    assert path.read_bytes() == b"original"
 
 
-def test_render_sbgn_too_large(
-    tmp_path: Path, sbgn: Sbgn, service: Service, monkeypatch: pytest.MonkeyPatch
+def test_failed_render_preserves_destination(tmp_path: Path, sbgn: Sbgn) -> None:
+    """Keep local rendering errors catchable via the existing public exception."""
+    path = tmp_path / "map.png"
+    path.write_bytes(b"original")
+    with pytest.raises(RenderError, match="Unknown map"):
+        render_sbgn(sbgn, path, map_id="missing")
+    assert path.read_bytes() == b"original"
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_atomic_write(
+    tmp_path: Path, sbgn: Sbgn, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """An image larger than `RENDER_MAX_BYTES` is rejected."""
-    monkeypatch.setattr(image_module, "RENDER_MAX_BYTES", len(PNG) - 1)
+    """A failed replacement leaves no temporary image or partial write."""
+    path = tmp_path / "map.svg"
+    path.write_bytes(b"original")
 
-    with pytest.raises(RenderError, match="larger than"):
-        render_sbgn(sbgn, tmp_path / "test.png")
-    assert not (tmp_path / "test.png").exists()
+    def fail(source: str, dest: Path) -> None:
+        assert dest == path
+        assert Path(source).read_bytes().startswith(b"<svg")
+        raise PermissionError("locked")
 
-
-def test_render_sbgn_server_error(tmp_path: Path, sbgn: Sbgn, service: Service) -> None:
-    """An error of the web service raises an HTTP error."""
-    service.status = 500
-    service.content_type = "text/html"
-    service.body = b"<html>error</html>"
-
-    with pytest.raises(httpx2.HTTPStatusError):
-        render_sbgn(sbgn, tmp_path / "test.png")
-    assert not (tmp_path / "test.png").exists()
-
-
-@pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
-def test_render_sbgn_rejects_redirects(
-    tmp_path: Path, sbgn: Sbgn, monkeypatch: pytest.MonkeyPatch, status: int
-) -> None:
-    """A redirect cannot forward the document or replace an existing image."""
-    requests_sent: list[httpx2.Request] = []
-    body = RedirectBody()
-
-    def redirect(request: httpx2.Request) -> httpx2.Response:
-        """Redirect the initial upload to an unrelated origin."""
-        requests_sent.append(request)
-        return httpx2.Response(
-            status if len(requests_sent) == 1 else 200,
-            headers={
-                "Content-Type": "image/png",
-                "Location": "https://untrusted.example/upload",
-            },
-            stream=body,
-        )
-
-    client = image_module._client
-    monkeypatch.setattr(
-        image_module,
-        "_client",
-        lambda: client(transport=httpx2.MockTransport(redirect)),
-    )
-    f_png = tmp_path / "test.png"
-    f_png.write_bytes(b"previous")
-
-    with pytest.raises(RenderError, match="redirected") as error:
-        render_sbgn(sbgn, f_png)
-
-    assert error.value.response.status_code == status
-    assert error.value.response.is_closed
-    assert body.closed
-    assert len(requests_sent) == 1
-    assert requests_sent[0].url == image_module.RENDER_URL
-    assert f_png.read_bytes() == b"previous"
-    assert [f.name for f in tmp_path.iterdir()] == ["test.png"]
-
-
-def test_render_sbgn_unsupported_format(tmp_path: Path, sbgn: Sbgn) -> None:
-    """An unsupported image format is reported."""
-    with pytest.raises(ValueError, match="Unsupported image format"):
-        render_sbgn(sbgn, tmp_path / "test.svg", file_format="svg")
-
-
-def test_render_sbgn_wrong_suffix(tmp_path: Path, sbgn: Sbgn) -> None:
-    """An image file with another suffix is reported."""
-    with pytest.raises(ValueError, match="must end in"):
-        render_sbgn(sbgn, tmp_path / "test.jpg")
-
-
-def test_render_sbgn_jpeg(
-    tmp_path: Path,
-    sbgn: Sbgn,
-    service: Service,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    """A JPEG declared as PNG, as the web service returns it, is written."""
-    service.body = JPEG_SIGNATURE + b"jpeg content"
-    f_png = tmp_path / "test.png"
-    render_sbgn(sbgn, f_png)
-
-    assert f_png.read_bytes() == service.body
-    assert "JPEG instead of a PNG" in caplog.text
+    monkeypatch.setattr("os.replace", fail)
+    with pytest.raises(PermissionError, match="locked"):
+        render_sbgn(sbgn, path)
+    assert path.read_bytes() == b"original"
+    assert list(tmp_path.iterdir()) == [path]
