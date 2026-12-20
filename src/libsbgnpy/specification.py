@@ -31,16 +31,17 @@ connect which glyphs, are not checked.
 import logging
 from dataclasses import dataclass
 
+from libsbgnpy import core
+from libsbgnpy.io import write_sbgn_to_string
 from libsbgnpy.sbgn import (
-    Arc,
     ArcClass,
-    Glyph,
     GlyphClass,
     Map,
     MapLanguage,
     MapVersion,
     Sbgn,
 )
+from libsbgnpy.validator import _errors
 
 logger = logging.getLogger(__name__)
 
@@ -71,238 +72,33 @@ class Specification:
         return f"{LANGUAGE_ABBREVIATIONS[self.language]} L{self.level}V{self.version}"
 
 
-#: short name of every language
-LANGUAGE_ABBREVIATIONS: dict[MapLanguage, str] = {
-    MapLanguage.PROCESS_DESCRIPTION: "PD",
-    MapLanguage.ENTITY_RELATIONSHIP: "ER",
-    MapLanguage.ACTIVITY_FLOW: "AF",
+_catalogue = core.specifications()
+_languages = {MapLanguage(key): value for key, value in _catalogue["languages"].items()}
+LANGUAGE_ABBREVIATIONS = {
+    lang: info["abbreviation"] for lang, info in _languages.items()
 }
-
-_PD = MapLanguage.PROCESS_DESCRIPTION
-_ER = MapLanguage.ENTITY_RELATIONSHIP
-_AF = MapLanguage.ACTIVITY_FLOW
-_V = MapVersion
-
-#: the specification every version identifier of a map refers to
-SPECIFICATIONS: dict[MapVersion, Specification] = {
-    _V.HTTP_IDENTIFIERS_ORG_COMBINE_SPECIFICATIONS_SBGN_PD_LEVEL_1_VERSION_2_1: (
-        Specification(
-            language=_PD, level=1, version="2.1", year=2026, doi="10.1515/jib-2025-0018"
-        )
-    ),
-    _V.HTTP_IDENTIFIERS_ORG_COMBINE_SPECIFICATIONS_SBGN_PD_LEVEL_1_VERSION_2_0: (
-        Specification(
-            language=_PD, level=1, version="2.0", year=2019, doi="10.1515/jib-2019-0022"
-        )
-    ),
-    _V.HTTP_IDENTIFIERS_ORG_COMBINE_SPECIFICATIONS_SBGN_PD_LEVEL_1_VERSION_1_3: (
-        Specification(
-            language=_PD,
-            level=1,
-            version="1.3",
-            year=2015,
-            doi="10.2390/biecoll-jib-2015-263",
-        )
-    ),
-    _V.HTTP_IDENTIFIERS_ORG_COMBINE_SPECIFICATIONS_SBGN_PD_LEVEL_1_VERSION_1_2: (
-        Specification(language=_PD, level=1, version="1.2", year=2010)
-    ),
-    _V.HTTP_IDENTIFIERS_ORG_COMBINE_SPECIFICATIONS_SBGN_PD_LEVEL_1_VERSION_1_1: (
-        Specification(language=_PD, level=1, version="1.1", year=2009)
-    ),
-    _V.HTTP_IDENTIFIERS_ORG_COMBINE_SPECIFICATIONS_SBGN_PD_LEVEL_1_VERSION_1_0: (
-        Specification(language=_PD, level=1, version="1.0", year=2008)
-    ),
-    _V.HTTP_IDENTIFIERS_ORG_COMBINE_SPECIFICATIONS_SBGN_PD_LEVEL_1_VERSION_1: (
-        Specification(language=_PD, level=1, version="1")
-    ),
-    _V.HTTP_IDENTIFIERS_ORG_COMBINE_SPECIFICATIONS_SBGN_ER_LEVEL_1_VERSION_2: (
-        Specification(
-            language=_ER,
-            level=1,
-            version="2.0",
-            year=2015,
-            doi="10.2390/biecoll-jib-2015-264",
-        )
-    ),
-    _V.HTTP_IDENTIFIERS_ORG_COMBINE_SPECIFICATIONS_SBGN_ER_LEVEL_1_VERSION_1_2: (
-        Specification(language=_ER, level=1, version="1.2", year=2011)
-    ),
-    _V.HTTP_IDENTIFIERS_ORG_COMBINE_SPECIFICATIONS_SBGN_ER_LEVEL_1_VERSION_1_1: (
-        Specification(language=_ER, level=1, version="1.1", year=2010)
-    ),
-    _V.HTTP_IDENTIFIERS_ORG_COMBINE_SPECIFICATIONS_SBGN_ER_LEVEL_1_VERSION_1_0: (
-        Specification(language=_ER, level=1, version="1.0", year=2009)
-    ),
-    _V.HTTP_IDENTIFIERS_ORG_COMBINE_SPECIFICATIONS_SBGN_ER_LEVEL_1_VERSION_1: (
-        Specification(language=_ER, level=1, version="1")
-    ),
-    _V.HTTP_IDENTIFIERS_ORG_COMBINE_SPECIFICATIONS_SBGN_AF_LEVEL_1_VERSION_1_2: (
-        Specification(
-            language=_AF,
-            level=1,
-            version="1.2",
-            year=2015,
-            doi="10.2390/biecoll-jib-2015-265",
-        )
-    ),
-    _V.HTTP_IDENTIFIERS_ORG_COMBINE_SPECIFICATIONS_SBGN_AF_LEVEL_1_VERSION_1_0: (
-        Specification(language=_AF, level=1, version="1.0", year=2009)
-    ),
-    _V.HTTP_IDENTIFIERS_ORG_COMBINE_SPECIFICATIONS_SBGN_AF_LEVEL_1_VERSION_1: (
-        Specification(language=_AF, level=1, version="1")
-    ),
+LATEST = {lang: MapVersion(info["latest"]) for lang, info in _languages.items()}
+GLYPH_CLASSES = {
+    lang: frozenset(map(GlyphClass, info["glyphs"]))
+    for lang, info in _languages.items()
 }
-
-#: the version identifier of the latest specification of every language
-LATEST: dict[MapLanguage, MapVersion] = {
-    _PD: _V.HTTP_IDENTIFIERS_ORG_COMBINE_SPECIFICATIONS_SBGN_PD_LEVEL_1_VERSION_2_1,
-    _ER: _V.HTTP_IDENTIFIERS_ORG_COMBINE_SPECIFICATIONS_SBGN_ER_LEVEL_1_VERSION_2,
-    _AF: _V.HTTP_IDENTIFIERS_ORG_COMBINE_SPECIFICATIONS_SBGN_AF_LEVEL_1_VERSION_1_2,
+ARC_CLASSES = {
+    lang: frozenset(map(ArcClass, info["arcs"])) for lang, info in _languages.items()
 }
-
-_G = GlyphClass
-
-#: the glyph classes of every language, auxiliary units included; the empty set
-#: of PD L1V2.0 is the glyph class `source and sink`
-GLYPH_CLASSES: dict[MapLanguage, frozenset[GlyphClass]] = {
-    _PD: frozenset(
-        {
-            # entity pool nodes
-            _G.UNSPECIFIED_ENTITY,
-            _G.SIMPLE_CHEMICAL,
-            _G.MACROMOLECULE,
-            _G.NUCLEIC_ACID_FEATURE,
-            _G.SIMPLE_CHEMICAL_MULTIMER,
-            _G.MACROMOLECULE_MULTIMER,
-            _G.NUCLEIC_ACID_FEATURE_MULTIMER,
-            _G.COMPLEX,
-            _G.COMPLEX_MULTIMER,
-            _G.SOURCE_AND_SINK,
-            _G.PERTURBING_AGENT,
-            # process nodes
-            _G.PROCESS,
-            _G.OMITTED_PROCESS,
-            _G.UNCERTAIN_PROCESS,
-            _G.ASSOCIATION,
-            _G.DISSOCIATION,
-            _G.PHENOTYPE,
-            # logical operator nodes
-            _G.AND,
-            _G.OR,
-            _G.NOT,
-            _G.EQUIVALENCE,
-            # containers, references and encapsulation
-            _G.COMPARTMENT,
-            _G.TAG,
-            _G.SUBMAP,
-            _G.TERMINAL,
-            # auxiliary units and annotations
-            _G.STATE_VARIABLE,
-            _G.UNIT_OF_INFORMATION,
-            _G.CARDINALITY,
-            _G.ANNOTATION,
-        }
-    ),
-    _ER: frozenset(
-        {
-            # interactors
-            _G.ENTITY,
-            _G.OUTCOME,
-            _G.PERTURBING_AGENT,
-            # relationships
-            _G.INTERACTION,
-            _G.INFLUENCE_TARGET,
-            _G.PHENOTYPE,
-            # logical operators
-            _G.AND,
-            _G.OR,
-            _G.NOT,
-            _G.DELAY,
-            _G.IMPLICIT_XOR,
-            # auxiliary units and annotations
-            _G.STATE_VARIABLE,
-            _G.EXISTENCE,
-            _G.LOCATION,
-            _G.VARIABLE_VALUE,
-            _G.UNIT_OF_INFORMATION,
-            _G.CARDINALITY,
-            _G.ANNOTATION,
-        }
-    ),
-    _AF: frozenset(
-        {
-            # activity nodes
-            _G.BIOLOGICAL_ACTIVITY,
-            _G.PHENOTYPE,
-            _G.PERTURBATION,
-            # logical operators
-            _G.AND,
-            _G.OR,
-            _G.NOT,
-            _G.DELAY,
-            # containers, references and encapsulation
-            _G.COMPARTMENT,
-            _G.TAG,
-            _G.SUBMAP,
-            _G.TERMINAL,
-            # auxiliary units and annotations
-            _G.UNIT_OF_INFORMATION,
-            _G.ANNOTATION,
-        }
-    ),
+DEPRECATED_GLYPH_CLASSES = {
+    lang: frozenset(map(GlyphClass, info["deprecated"]))
+    for lang, info in _languages.items()
 }
-
-#: glyph classes which are still allowed, but deprecated: the perturbation of
-#: AF is a unit of information since AF L1V1.2 and SBGN-ML 0.3, observable is
-#: a class of the earliest drafts of SBGN
-DEPRECATED_GLYPH_CLASSES: dict[MapLanguage, frozenset[GlyphClass]] = {
-    _PD: frozenset({_G.OBSERVABLE}),
-    _ER: frozenset({_G.OBSERVABLE}),
-    _AF: frozenset({_G.PERTURBATION, _G.OBSERVABLE}),
-}
-
-_A = ArcClass
-
-#: the arc classes of every language
-ARC_CLASSES: dict[MapLanguage, frozenset[ArcClass]] = {
-    _PD: frozenset(
-        {
-            _A.CONSUMPTION,
-            _A.PRODUCTION,
-            _A.MODULATION,
-            _A.STIMULATION,
-            _A.CATALYSIS,
-            _A.INHIBITION,
-            _A.NECESSARY_STIMULATION,
-            _A.LOGIC_ARC,
-            _A.EQUIVALENCE_ARC,
-        }
-    ),
-    _ER: frozenset(
-        {
-            _A.INTERACTION,
-            _A.ASSIGNMENT,
-            _A.MODULATION,
-            _A.STIMULATION,
-            _A.INHIBITION,
-            _A.NECESSARY_STIMULATION,
-            _A.ABSOLUTE_STIMULATION,
-            _A.ABSOLUTE_INHIBITION,
-            _A.LOGIC_ARC,
-        }
-    ),
-    _AF: frozenset(
-        {
-            _A.POSITIVE_INFLUENCE,
-            _A.NEGATIVE_INFLUENCE,
-            _A.UNKNOWN_INFLUENCE,
-            _A.NECESSARY_STIMULATION,
-            _A.LOGIC_ARC,
-            _A.EQUIVALENCE_ARC,
-        }
-    ),
-}
+SPECIFICATIONS = {}
+for _version in MapVersion:
+    _spec = _catalogue["versions"][_version.value]
+    SPECIFICATIONS[_version] = Specification(
+        language=MapLanguage(_spec["language"]),
+        level=_spec["level"],
+        version=_spec["version"],
+        year=_spec["year"],
+        doi=_spec["doi"],
+    )
 
 
 def map_language(map: Map) -> MapLanguage | None:
@@ -341,14 +137,15 @@ def language_of(
         The language, None if neither the version nor the language is a known
         value.
     """
-    try:
-        return SPECIFICATIONS[MapVersion(version)].language
-    except ValueError:
-        pass
-    try:
-        return MapLanguage(language)
-    except ValueError:
-        return None
+    result = core.map_language(
+        {
+            "version": version.value if isinstance(version, MapVersion) else version,
+            "language": language.value
+            if isinstance(language, MapLanguage)
+            else language,
+        }
+    )
+    return MapLanguage(result) if result else None
 
 
 def map_specification(map: Map) -> Specification | None:
@@ -385,110 +182,9 @@ def check_map(map: Map) -> list[str]:
     Returns:
         The errors, empty if the map follows the rules.
     """
-    errors: list[str] = []
-    name = f"map '{map.id}'"
-    if map.version is None and map.language is None:
-        errors.append(
-            f"{name}: neither 'version' nor 'language' is set, "
-            "SBGN-ML 0.3 requires one of them"
-        )
-    if isinstance(map.version, MapVersion) and isinstance(map.language, MapLanguage):
-        specification = SPECIFICATIONS[map.version]
-        if specification.language != map.language:
-            errors.append(
-                f"{name}: 'version' is {specification.name}, "
-                f"but 'language' is '{map.language.value}'"
-            )
-
-    language = map_language(map)
-    if language is None:
-        return errors
-
-    for glyph in _glyphs(map):
-        glyph_class = glyph.class_value
-        if not isinstance(glyph_class, GlyphClass):
-            continue
-        if glyph_class in DEPRECATED_GLYPH_CLASSES[language]:
-            logger.warning(
-                "%s: glyph '%s' has the deprecated class '%s'",
-                name,
-                glyph.id,
-                glyph_class.value,
-            )
-        elif glyph_class not in GLYPH_CLASSES[language]:
-            errors.append(
-                f"{name}: glyph '{glyph.id}' has the class '{glyph_class.value}', "
-                f"which is no glyph class of {language.value}"
-            )
-    for arc in _arcs(map):
-        arc_class = arc.class_value
-        if not isinstance(arc_class, ArcClass):
-            continue
-        if arc_class not in ARC_CLASSES[language]:
-            errors.append(
-                f"{name}: arc '{arc.id}' has the class '{arc_class.value}', "
-                f"which is no arc class of {language.value}"
-            )
-    return errors
+    return check_sbgn(Sbgn(map=[map]))
 
 
 def check_sbgn(sbgn: Sbgn) -> list[str]:
-    """Check every map of a document, see `check_map`.
-
-    Args:
-        sbgn: the SBGN document.
-
-    Returns:
-        The errors, empty if all maps follow the rules.
-    """
-    return [error for map in sbgn.map for error in check_map(map)]
-
-
-def _glyphs(map: Map) -> list[Glyph]:
-    """Collect every glyph of a map.
-
-    Glyphs are nested in glyphs (content and auxiliary units), in arcs
-    (cardinality, outcome) and in arc groups (interaction).
-
-    Args:
-        map: the map.
-
-    Returns:
-        The glyphs in document order.
-    """
-    glyphs: list[Glyph] = []
-
-    def visit(glyph: Glyph) -> None:
-        glyphs.append(glyph)
-        for child in glyph.glyph:
-            visit(child)
-
-    def visit_arc(arc: Arc) -> None:
-        for child in arc.glyph:
-            visit(child)
-
-    for glyph in map.glyph:
-        visit(glyph)
-    for arc in map.arc:
-        visit_arc(arc)
-    for arcgroup in map.arcgroup:
-        for glyph in arcgroup.glyph:
-            visit(glyph)
-        for arc in arcgroup.arc:
-            visit_arc(arc)
-    return glyphs
-
-
-def _arcs(map: Map) -> list[Arc]:
-    """Collect every arc of a map, the arcs of the arc groups included.
-
-    Args:
-        map: the map.
-
-    Returns:
-        The arcs in document order.
-    """
-    arcs: list[Arc] = list(map.arc)
-    for arcgroup in map.arcgroup:
-        arcs.extend(arcgroup.arc)
-    return arcs
+    """Return language declaration and vocabulary errors in every map."""
+    return _errors(core.check(write_sbgn_to_string(sbgn)))

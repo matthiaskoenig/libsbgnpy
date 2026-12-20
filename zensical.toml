@@ -10,21 +10,28 @@ repo_url = "https://github.com/matthiaskoenig/libsbgnpy"
 repo_name = "matthiaskoenig/libsbgnpy"
 edit_uri = "edit/develop/docs/"
 
+extra_javascript = ["playground/scratchpad.mjs"]
+extra_css = ["stylesheets/brand.css", "playground/scratchpad.css"]
+
 nav = [
   { "Home" = "index.md" },
+  { "Browser scratchpad" = "pyodide.md" },
   { "Installation" = "installation.md" },
   { "User guide" = [
+    { "Rust, Python and JavaScript" = "core.md" },
     { "SBGN maps" = "maps.md" },
     { "SBGN specifications" = "specifications.md" },
     { "Reading and writing" = "io.md" },
     { "Notes and extensions" = "extensions.md" },
     { "Render information" = "render.md" },
     { "Validation" = "validation.md" },
+    { "Schematron audit" = "schematron-triage.md" },
     { "Images" = "images.md" },
   ] },
   { "API reference" = [
     { "Overview" = "api/index.md" },
     { "libsbgnpy" = [
+      { "core" = "api/core.md" },
       { "sbgn" = "api/sbgn.md" },
       { "render" = "api/render.md" },
       { "io" = "api/io.md" },
@@ -37,12 +44,15 @@ nav = [
     ] },
   ] },
   { "Contributing" = "development.md" },
+  { "Logo and colors" = "brand.md" },
 ]
 
 [project.theme]
 language = "en"
-favicon = "images/favicon/favicon.ico"
-logo = "images/favicon/libsbgnpy-100x100.png"
+custom_dir = "overrides"
+font = false
+favicon = "images/brand/favicon.ico"
+logo = "images/brand/mark.svg"
 features = [
   "content.action.edit",
   "content.code.annotate",
@@ -68,16 +78,16 @@ toggle.name = "Switch to light mode"
 [[project.theme.palette]]
 media = "(prefers-color-scheme: light)"
 scheme = "default"
-primary = "indigo"
-accent = "indigo"
+primary = "custom"
+accent = "custom"
 toggle.icon = "lucide/sun"
 toggle.name = "Switch to dark mode"
 
 [[project.theme.palette]]
 media = "(prefers-color-scheme: dark)"
 scheme = "slate"
-primary = "indigo"
-accent = "indigo"
+primary = "custom"
+accent = "custom"
 toggle.icon = "lucide/moon"
 toggle.name = "Switch to system preference"
 

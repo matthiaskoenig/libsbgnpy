@@ -1,10 +1,10 @@
 [build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
+requires = ["maturin>=1.16,<2"]
+build-backend = "maturin"
 
 [project]
 name = "libsbgnpy"
-dynamic = ["version"]
+version = "0.8.0"
 description = "libsbgnpy are python utilities for working with SBGN."
 readme = "README.md"
 requires-python = ">=3.11.5"
@@ -70,31 +70,15 @@ Issues = "https://github.com/matthiaskoenig/libsbgnpy/issues"
 Changelog = "https://github.com/matthiaskoenig/libsbgnpy/tree/develop/release-notes"
 Download = "https://pypi.org/project/libsbgnpy"
 
-[tool.hatch.version]
-path = "./src/libsbgnpy/__init__.py"
-
-[tool.hatch.build]
-# work in progress, see `libsbgnpy.oven`; not shipped
-exclude = [
-    "src/libsbgnpy/oven",
-]
-
-[tool.hatch.build.targets.sdist]
-# the source distribution holds what is needed to build, test and document the
-# package; not the presentations, the CI configuration or the lock file
+[tool.maturin]
+manifest-path = "crates/python/Cargo.toml"
+module-name = "libsbgnpy._native"
+python-source = "src"
+features = ["extension-module"]
+exclude = ["src/libsbgnpy/oven/**"]
 include = [
-    "/src",
-    "/tests",
-    "/examples",
-    "/docs",
-    "/scripts",
-    "/release-notes",
-    "/README.md",
-    "/LICENSE",
-    "/CITATION.cff",
-    "/zensical.toml",
-    "/tox.ini",
-    "/.ruff.toml",
+    { path = "src/libsbgnpy/schema/**", format = ["sdist", "wheel"] },
+    { path = "Cargo.lock", format = "sdist" },
 ]
 
 [tool.pytest.ini_options]

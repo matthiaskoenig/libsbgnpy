@@ -22,3 +22,8 @@ filename = "./src/libsbgnpy/__init__.py"
 
 [[tool.bumpversion.files]]
 filename = "./CITATION.cff"
+
+[[tool.bumpversion.files]]
+filename = "./pyproject.toml"
+search = 'version = "{current_version}"'
+replace = 'version = "{new_version}"'

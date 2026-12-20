@@ -1,6 +1,6 @@
 # Reading and writing
 
-SBGN-ML documents are read and written with the functions of `libsbgnpy.io`, which use [xsdata](https://github.com/tefra/xsdata) to map the XML onto the classes of [`libsbgnpy.sbgn`](maps.md).
+SBGN-ML documents are read and written with the functions of `libsbgnpy.io`, which adapt the [Rust document model](core.md) to the classes of [`libsbgnpy.sbgn`](maps.md).
 
 ## Reading
 
@@ -61,7 +61,7 @@ write_sbgn_to_file(sbgn, Path("map.sbgn"))
 xml_str = write_sbgn_to_string(sbgn)
 ```
 
-The document is written in the SBGN-ML 0.3 namespace, indented with two spaces, with an XML declaration and in UTF-8. Characters which have to be escaped in XML are escaped, so a label like `a < b` survives the round trip:
+The document is written in the SBGN-ML 0.3 namespace, with an XML declaration and in UTF-8. Characters which have to be escaped in XML are escaped, so a label like `a < b` survives the round trip:
 
 ```python
 from libsbgnpy import read_sbgn_from_string, write_sbgn_to_string

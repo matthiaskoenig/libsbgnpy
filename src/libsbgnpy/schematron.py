@@ -17,18 +17,18 @@ for issue in validate_schematron(Path("map.sbgn")):
     print(f"  {issue.message}")
 ```
 
-The rules are packaged in `libsbgnpy/schema/`, see the `README.md` there for
-their origin and the changes which let lxml run them with XSLT 1.0.
+The Rust predicates implement the basic phase of the rules packaged in
+`libsbgnpy/schema/`. See the reference map audit for coverage and exceptions.
 """
 
-import copy
 import logging
 from dataclasses import dataclass
-from functools import cache
 from pathlib import Path
 
-from lxml import etree, isoschematron
+from lxml import etree
 
+from libsbgnpy import core
+from libsbgnpy._native import decode
 from libsbgnpy.io import SBGN_NAMESPACE, parse_xml, upconvert_tree
 from libsbgnpy.sbgn import MapLanguage
 from libsbgnpy.specification import language_of
@@ -44,9 +44,6 @@ RULES: dict[MapLanguage, Path] = {
     MapLanguage.ENTITY_RELATIONSHIP: _SCHEMA_DIR / "sbgn_er.sch",
     MapLanguage.ACTIVITY_FLOW: _SCHEMA_DIR / "sbgn_af.sch",
 }
-
-#: namespace of the report of a schematron validation
-SVRL_NAMESPACE = "http://purl.oclc.org/dsdl/svrl"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -94,102 +91,25 @@ def validate_schematron(f: Path) -> list[Issue]:
         OSError: if the file cannot be read
         lxml.etree.XMLSyntaxError: if the file is no well-formed XML
     """
-    root = upconvert_tree(parse_xml(Path(f).read_bytes()))
-    issues: list[Issue] = []
-    for sbgn_map in root.iterchildren(f"{{{SBGN_NAMESPACE}}}map"):
-        language = language_of(sbgn_map.get("version"), sbgn_map.get("language"))
-        if language is None:
-            logger.info(
-                "Map '%s' has no known language, its rules are not checked: '%s'",
-                sbgn_map.get("id"),
-                f,
-            )
-            continue
-        report = _validator(language)(_single_map(root, sbgn_map))
-        issues.extend(_issues(report.getroot()))
-
-    if issues:
-        logger.info("SBGN file breaks schematron rules: '%s' (%s)", f, len(issues))
-    return issues
-
-
-@cache
-def _validator(language: MapLanguage) -> etree.XSLT:
-    """Compile the rules of a map language.
-
-    The compiled transformation writes the report of a validation; unlike an
-    `isoschematron.Schematron`, which stores the report of its last validation,
-    it holds no state.
-
-    Args:
-        language: the map language
-
-    Returns:
-        The transformation of a document into its validation report.
-    """
-    schematron = isoschematron.Schematron(
-        etree.parse(RULES[language]),
-        phase="basic",
-        # the upstream rules deviate from the ISO Schematron grammar, see
-        # `libsbgnpy/schema/README.md`
-        validate_schema=False,
-        store_xslt=True,
-    )
-    validator_xslt = schematron.validator_xslt
-    # kept with `store_xslt`
-    assert validator_xslt is not None
-    return etree.XSLT(validator_xslt)
-
-
-def _single_map(root: etree._Element, sbgn_map: etree._Element) -> etree._Element:
-    """Copy a document with a single of its maps.
-
-    The rules look up glyphs and arcs in the whole document, e.g., the source
-    of an arc, so a map is checked in a document without the other maps.
-
-    Args:
-        root: root of the document
-        sbgn_map: the map which is kept, a child of the root
-
-    Returns:
-        The root of the copy.
-    """
-    single = copy.deepcopy(root)
-    for original, copied in zip(root, single, strict=True):
-        if original.tag == sbgn_map.tag and original is not sbgn_map:
-            single.remove(copied)
-    return single
-
-
-def _issues(report: etree._Element) -> list[Issue]:
-    """Read the issues from the report of a schematron validation.
-
-    Args:
-        report: root of the report, in the SVRL namespace
-
-    Returns:
-        An issue for every failed assertion and successful report.
-    """
-    issues = []
-    for result in report.iter(
-        f"{{{SVRL_NAMESPACE}}}failed-assert", f"{{{SVRL_NAMESPACE}}}successful-report"
-    ):
-        # the diagnostic `id` of the rules is the id of the element, it is
-        # empty if the element has none
-        element_id = (
-            result.findtext(
-                f"{{{SVRL_NAMESPACE}}}diagnostic-reference[@diagnostic='id']"
-            )
-            or ""
-        ).strip()
-        issues.append(
-            Issue(
-                severity=result.get("role") or "error",
-                rule_id=result.get("id") or "",
-                message=" ".join(
-                    (result.findtext(f"{{{SVRL_NAMESPACE}}}text") or "").split()
-                ),
-                element_id=element_id or None,
-            )
+    try:
+        xml = decode(Path(f).read_bytes())
+    except ValueError as exc:
+        raise etree.XMLSyntaxError(str(exc), 0, 1, 1) from exc
+    findings = core.validate_schematron(xml)
+    if findings and findings[0]["code"] == "xml":
+        error = findings[0]
+        raise etree.XMLSyntaxError(error["message"], 0, error["line"], error["column"])
+    if logger.isEnabledFor(logging.INFO):
+        root = upconvert_tree(parse_xml(xml))
+        for sbgn_map in root.iterchildren(f"{{{SBGN_NAMESPACE}}}map"):
+            if language_of(sbgn_map.get("version"), sbgn_map.get("language")) is None:
+                logger.info("Skipping map '%s' of unknown language", sbgn_map.get("id"))
+    return [
+        Issue(
+            severity=finding["severity"],
+            rule_id=finding["code"],
+            message=finding["message"],
+            element_id=finding["element_id"],
         )
-    return issues
+        for finding in findings
+    ]

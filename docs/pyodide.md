@@ -1,0 +1,34 @@
+# Browser scratchpad
+
+Choose **Activity flow** and change `Signal` to `Stimulus`. With **Live** enabled, the SBGN-ML updates as you type. The first run downloads Python and the Rust engine.
+
+<div><sbgn-scratchpad></sbgn-scratchpad></div>
+
+## Explore the examples
+
+- In **Process description**, move the process by changing its `x` coordinate. Inspect the ports and arc endpoints in **SBGN-ML**.
+- In **Find a validation error**, replace `chemical` with `simple chemical`. The **Findings** tab shows schema and language checks on each run. **Compare checks** shows how to run the separate Schematron rules in Python.
+- In **Console**, inspect `print()` output and tracebacks.
+
+Each run starts with a fresh Python namespace. **Reset** restores the selected example. You can switch between examples without losing edits. Choose **Full screen** for a larger workspace and press Escape to return.
+
+Turn off **Live** before pasting code you want to review. Run it with **Run**, **Ctrl+Enter** or **Command+Enter** on macOS. **Stop** terminates the worker, even during a loop.
+
+## Open and save a map
+
+**Open file** adds a local SBGN-ML file to the example list. Each run starts with the original file contents in `xml`. Assign a document to `doc` to serialize your changes. Without `doc`, the scratchpad validates the current `xml` string directly. **Save SBGN-ML** downloads the latest successful result. Indentation added for display does not change the download.
+
+The examples process your file locally. Only run code you trust. Python running in the worker can make network requests.
+
+## How it works
+
+[Pyodide](https://pyodide.org/) runs the dictionary API from
+`libsbgnpy.core` in a Web Worker. The browser exposes these functions directly
+under `libsbgnpy`. They call the same Rust engine as the JavaScript package
+through WebAssembly. File paths on your computer and the native Python
+extension are unavailable in the browser.
+
+The site serves [Pyodide](https://github.com/pyodide/pyodide)
+([MPL 2.0](https://www.mozilla.org/MPL/2.0/)),
+[CPython](https://docs.python.org/3.14/license.html) and the
+[editor dependencies](playground/runtime/editor-licenses.txt).

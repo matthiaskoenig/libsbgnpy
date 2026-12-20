@@ -15,6 +15,7 @@ The python bindings of the SBGN-ML schemas, generated with [xsdata](https://gith
 
 | module | description |
 | --- | --- |
+| [core](core.md) | dictionary API shared by Python and Pyodide |
 | [io](io.md) | reading and writing of SBGN documents |
 | [specification](specification.md) | versions and vocabularies of the SBGN specifications, the checks beyond the schema |
 | [validator](validator.md) | validation against the schema and the SBGN specifications |

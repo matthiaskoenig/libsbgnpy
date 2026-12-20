@@ -7,6 +7,8 @@ the functions to read, write, validate and render SBGN documents.
 
 import logging
 
+from libsbgnpy import core
+from libsbgnpy.core import read, validate_schema, write
 from libsbgnpy.image import RenderError, render_sbgn
 from libsbgnpy.io import (
     element_from_string,
@@ -98,17 +100,21 @@ __all__ = [
     "Style",
     "check_map",
     "check_sbgn",
+    "core",
     "element_from_string",
     "element_to_string",
     "map_language",
+    "read",
     "read_render_from_extension",
     "read_render_from_string",
     "read_sbgn_from_file",
     "read_sbgn_from_string",
     "render_sbgn",
     "validate",
+    "validate_schema",
     "validate_schematron",
     "validate_xsd",
+    "write",
     "write_render_to_string",
     "write_sbgn_to_file",
     "write_sbgn_to_string",

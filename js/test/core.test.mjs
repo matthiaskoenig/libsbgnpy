@@ -1,0 +1,63 @@
+import assert from "node:assert/strict";
+import {test} from "node:test";
+import {createLibSbgn, SbgnError} from "../index.mjs";
+
+const sbgn = await createLibSbgn();
+const model = {maps: [{id: "m", language: "process description", glyphs: [{
+  id: "g1", kind: "simple chemical", label: {text: "β & γ"},
+  bbox: {x: 2, y: 3, width: 40, height: 40},
+}]}]};
+
+test("write, read, edit and validate an SBGN map", () => {
+  const xml = sbgn.write(model);
+  assert.match(xml, /β &amp; γ/);
+  const doc = sbgn.read(xml);
+  assert.equal(doc.maps[0].glyphs[0].label.text, "β & γ");
+  doc.maps[0].glyphs[0].label.text = "Glucose";
+  assert.match(sbgn.write(doc), /Glucose/);
+  assert.deepEqual(sbgn.validate(xml).filter(x => x.severity === "error"), []);
+  assert.deepEqual(sbgn.check(xml).filter(x => x.severity === "error"), []);
+  assert.deepEqual(sbgn.validateSchema(xml), []);
+  assert.ok(Array.isArray(sbgn.validateSchematron(xml)));
+  assert.match(sbgn.upconvert(xml.replace("/0.3", "/0.2")), /libsbgn\/0\.3/);
+  assert.ok(sbgn.specifications().languages["process description"].glyphs.includes("simple chemical"));
+});
+
+test("errors preserve diagnostics and allow further requests", () => {
+  assert.throws(() => sbgn.read("<bad>"), SbgnError);
+  assert.throws(() => sbgn.write({x: NaN}), TypeError);
+  assert.equal(JSON.parse(sbgn.request("{")).ok, false);
+  const [issue] = sbgn.validate("<sbgn>\n</map>");
+  assert.equal(issue.line, 2);
+  assert.equal(issue.severity, "error");
+  assert.ok(issue.message && issue.code);
+});
+
+test("Render extension round trip", () => {
+  const render = {id: "style", colors: [{id: "base", value: "#008877"}],
+    gradients: [], styles: []};
+  const xml = sbgn.writeRender(render);
+  assert.deepEqual(sbgn.readRender(xml), render);
+  assert.ok(Array.isArray(sbgn.validateRender(xml)));
+});
+
+test("map creation, versions and extension discovery", () => {
+  const doc = sbgn.newDocument("m", "ER");
+  assert.equal(sbgn.mapLanguage(doc.maps[0]), "entity relationship");
+  assert.deepEqual(sbgn.validate(sbgn.write(doc)), []);
+  assert.equal(sbgn.renderFromExtension(["<other/>"]), null);
+  const pd = sbgn.newDocument("m", "PD");
+  pd.maps[0].glyphs.push(model.maps[0].glyphs[0]);
+  assert.equal(sbgn.validateSchematron(sbgn.write(pd))[0].code, "pd10131");
+});
+
+test("build maps in a single native operation", () => {
+  const builder = sbgn.mapBuilder("m", "AF")
+    .glyph("a", "biological activity", {label: "Signal", x: 0, y: 0})
+    .glyph("b", "biological activity", {label: "Response", x: 180, y: 0, width: 80})
+    .connect("a", "b", "positive influence");
+  const doc = builder.build();
+  assert.equal(doc.maps[0].arcs[0].end.x, 140);
+  assert.deepEqual(sbgn.validate(sbgn.write(doc)), []);
+  assert.throws(() => builder.connect("a", "absent", "negative influence").build(), /Unknown endpoint/);
+});

@@ -1,0 +1,71 @@
+[workspace]
+resolver = "2"
+members = ["crates/python", "crates/wasm"]
+default-members = [".", "crates/wasm"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+license = "MIT"
+repository = "https://github.com/matthiaskoenig/libsbgnpy"
+
+[workspace.dependencies]
+libsbgn-core = { path = "." }
+serde_json = "1"
+serde = { version = "1", features = ["derive"] }
+roxmltree = "0.21"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+
+# The core package owns the bundled schemas and rule files as well as the Rust source.
+[package]
+name = "libsbgn-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+description = "SBGN-ML model, XML I/O, schema and Schematron validation"
+readme = "crates/core/README.md"
+documentation = "https://docs.rs/libsbgn-core"
+keywords = ["sbgn", "sbgn-ml", "systems-biology", "xml", "wasm"]
+categories = ["science", "wasm", "parser-implementations"]
+include = [
+    "/crates/core/**",
+    "/src/libsbgnpy/schema/**",
+    "/tests/data/**/*.sbgn",
+    "/examples/sbgn/*.sbgn",
+    "/LICENSE",
+    "/README.md",
+]
+
+[lib]
+path = "crates/core/src/lib.rs"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+roxmltree.workspace = true
+encoding_rs = "0.8"
+quick-xml = "0.41"
+
+[[test]]
+name = "documents"
+path = "crates/core/tests/documents.rs"
+
+[[test]]
+name = "rules"
+path = "crates/core/tests/rules.rs"
+
+[[test]]
+name = "schema"
+path = "crates/core/tests/schema.rs"
+
+[[test]]
+name = "triage"
+path = "crates/core/tests/triage.rs"

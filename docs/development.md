@@ -57,7 +57,7 @@ The script is idempotent: it updates the rulesets which exist and creates the mi
 
 ## Setup development environment
 
-Development needs [uv](https://docs.astral.sh/uv/) and a checkout of the repository:
+Development needs Rust 1.90 or later, Cargo, [uv](https://docs.astral.sh/uv/) and a checkout of the repository:
 
 ```bash
 git clone https://github.com/matthiaskoenig/libsbgnpy.git
@@ -91,6 +91,17 @@ uv run pre-commit run --all-files  # check the current state of the repository
 From now on every commit is checked with ruff (lint and format) and ty, i.e., the same checks that run in continuous integration. On a commit only the changed files are looked at, `--all-files` checks the whole repository and is what a newly added hook should be tried with.
 
 ## Testing
+
+The Rust workspace contains the engine in `crates/core`, the PyO3 module in `crates/python` and the WebAssembly interface in `crates/wasm`. Rebuild the editable Python extension after changing Rust code. The benchmark measures the best of three runs of 30 operations using the original Python API.
+
+```bash
+cargo fmt --all --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace --quiet
+uv sync --extra dev --reinstall-package libsbgnpy
+uv run python scripts/benchmark_io.py
+```
+
 
 The tests are written with pytest, tox runs them against every supported python version.
 
@@ -151,9 +162,13 @@ The configuration lives in `[tool.ty]` in `pyproject.toml`. Warnings are treated
 
 The documentation is built with [Zensical](https://zensical.org/), the static site generator of the Material for MkDocs authors. The sources are markdown files in `docs/`, the site is configured in `zensical.toml` in the repository root. Nothing rendered is committed: the site is built by the `documentation` workflow on every push and published to [matthiaskoenig.github.io/libsbgnpy](https://matthiaskoenig.github.io/libsbgnpy) from the `develop` branch.
 
-Build the site into `site/`:
+Build the browser bundle with Node.js 22 or newer and the documentation into `site/`.
 
 ```bash
+rustup target add wasm32-unknown-unknown
+npm ci --prefix js
+npm run build --prefix js
+npm test --prefix js
 uv run zensical build --clean
 ```
 
@@ -178,6 +193,10 @@ Docstrings are therefore the place to document functions and classes, the markdo
 Agents and language models read markdown, not rendered html. `scripts/llms_txt.py` writes the files of the [llms.txt convention](https://llmstxt.org/) into the built site, i.e., [llms.txt](https://matthiaskoenig.github.io/libsbgnpy/llms.txt) as an annotated index of all pages, [llms-full.txt](https://matthiaskoenig.github.io/libsbgnpy/llms-full.txt) with the complete documentation in a single file, and the markdown of every page next to its html (`/io.md` for `/io/`). The markdown of the API reference is generated from the docstrings with `inspect`, since the pages themselves only contain the mkdocstrings directive.
 
 ```bash
+rustup target add wasm32-unknown-unknown
+npm ci --prefix js
+npm run build --prefix js
+npm test --prefix js
 uv run zensical build --clean
 uv run python scripts/llms_txt.py
 ```
@@ -196,9 +215,21 @@ uv run python scripts/generate_bindings.py
 
 ## Work in progress
 
-`libsbgnpy.oven` collects unfinished work: it is not wired into the package, not documented, not part of the public API and not shipped in the release, see `[tool.hatch.build]` in `pyproject.toml`. It currently holds the mapping of SBO terms to SBGN glyphs, groundwork for the conversion of SBML to SBGN, see [issue #52](https://github.com/matthiaskoenig/libsbgnpy/issues/52).
+`libsbgnpy.oven` collects unfinished work: it is not wired into the package, not documented, not part of the public API and not shipped in the release, see `[tool.maturin]` in `pyproject.toml`. It currently holds the mapping of SBO terms to SBGN glyphs, groundwork for the conversion of SBML to SBGN, see [issue #52](https://github.com/matthiaskoenig/libsbgnpy/issues/52).
 
 ## Release
+
+### Rust core
+
+The crate uses the workspace version in `Cargo.toml`. Prepare the version, lockfile and
+`release-notes/libsbgn-core-X.Y.Z.md` together in a pull request against `develop`.
+Run `cargo test --locked --workspace` and `cargo publish --dry-run --locked -p libsbgn-core`.
+After the checks pass and the pull request merges, check out the merged commit on
+`develop` and run `cargo publish --locked -p libsbgn-core`. Create the GitHub release
+at that commit with the tag `libsbgn-core-X.Y.Z` and the matching notes. Only numeric
+tags start the Python release workflow.
+
+### Python package
 
 A release is made from `develop`. Since `develop` only accepts pull requests, the release is prepared on a branch and tagged once that pull request is merged:
 
@@ -206,8 +237,8 @@ A release is made from `develop`. Since `develop` only accepts pull requests, th
 2. write the release notes for the version in `release-notes/x.y.z.md`
 3. make sure everything passes: `tox run-parallel`, `ruff check`, `tox r -e ty`
 4. check the version bump: `uvx bump-my-version bump [major|minor|patch] --dry-run -vv`
-5. bump the version: `uvx bump-my-version bump [major|minor|patch]`, which updates `src/libsbgnpy/__init__.py` and `CITATION.cff` and commits. It does not create the tag; a squash or rebase merge would rewrite the commit and leave the tag behind on a commit which is not part of `develop`
-6. push the branch, open the pull request against `develop` and merge it once the checks are green
+5. bump the version: `uvx bump-my-version bump [major|minor|patch]`, which updates `src/libsbgnpy/__init__.py`, `pyproject.toml` and `CITATION.cff` and commits. It does not create the tag; a squash or rebase merge would rewrite the commit and leave the tag behind on a commit which is not part of `develop`
+6. run `uv lock`, commit the refreshed lock, push the branch, open the pull request against `develop` and merge it once the checks are green
 7. tag the merged commit on `develop` and push the tag:
 
     ```bash

@@ -25,7 +25,7 @@ An error names the line, the element and what is wrong with it:
 
 ```
 <string>:3:0:ERROR:SCHEMASV:SCHEMAV_CVC_COMPLEX_TYPE_4:
-Element '{http://sbgn.org/libsbgn/0.3}map': The attribute 'id' is required but missing.
+Missing required attribute 'id' on <map>
 ```
 
 A file which is no well formed XML is reported as a single error rather than raising, so a corrupt file and an invalid one are handled the same way.
@@ -61,28 +61,13 @@ for error in validate_xsd(Path("examples/sbgn/invalid.sbgn")):
     print(error)
 ```
 
-- a required attribute is missing, the `id` of the map:
+```text
+<string>:11:0:ERROR:SCHEMASV:SCHEMAV_CVC_COMPLEX_TYPE_4: Missing required attribute 'id' on <map>
+<string>:13:0:ERROR:SCHEMASV:SCHEMAV_CVC_ENUMERATION_VALID: Unknown glyph class 'simple chemcial'
+<string>:22:0:ERROR:SCHEMASV:SCHEMAV_ELEMENT_CONTENT: Missing required <end> in <arc>
+```
 
-    ```
-    SCHEMAV_CVC_COMPLEX_TYPE_4: Element '{http://sbgn.org/libsbgn/0.3}map':
-    The attribute 'id' is required but missing.
-    ```
-
-- an attribute carries a value which is not in the enumeration, `simple chemcial` is not an SBGN glyph class. The error lists every class the schema allows, which is the fastest way to find the correct spelling:
-
-    ```
-    SCHEMAV_CVC_ENUMERATION_VALID: Element '{http://sbgn.org/libsbgn/0.3}glyph',
-    attribute 'class': [facet 'enumeration'] The value 'simple chemcial' is not
-    an element of the set {'unspecified entity', 'simple chemical', ...}.
-    ```
-
-- a required child element is missing, an arc needs an `end` point:
-
-    ```
-    SCHEMAV_ELEMENT_CONTENT: Element '{http://sbgn.org/libsbgn/0.3}arc':
-    Missing child element(s). Expected is one of
-    ( {http://sbgn.org/libsbgn/0.3}next, {http://sbgn.org/libsbgn/0.3}end ).
-    ```
+The [core API](core.md#validation) returns structured findings with line and column numbers, including a code and an element ID where available.
 
 The line number in front of every error, e.g. `<string>:13:0:`, is the line of the *upconverted* document, which is what the validation sees, see [Which schema is used](#which-schema-is-used). For a 0.3 document it is the line of the file; for a 0.1 or 0.2 document only the namespace of the root element changes, so the lines still match.
 
@@ -106,7 +91,7 @@ The schema has a single enumeration of glyph classes and of arc classes for all 
 map 'm': glyph 'g1' has the class 'biological activity', which is no glyph class of process description
 ```
 
-A deprecated class, e.g., the `perturbation` activity node of an activity flow map, is no error, it is logged as a warning. The checks are also available on a document which was read or created in python, as `check_sbgn` and `check_map`. A document which cannot be read is only validated against the schema.
+A deprecated class, e.g., the `perturbation` activity node of an activity flow map, is no error, it is logged as a warning. The checks are also available on a document which was read or created in python, as `check_sbgn` and `check_map`. Default validation also resolves arc endpoints, callout targets, compartments, submaps and tags. For example, an arc cannot refer to a glyph from another map. A terminal can refer to a tag on the map selected by its parent submap.
 
 ## Schematron rules
 
@@ -144,7 +129,7 @@ The document is read like `validate_xsd` reads it, a 0.1 or 0.2 document is upco
 
 !!! note
 
-    The rules were written for the earlier specifications, e.g., PD L1V1.3, and some of the reference maps of the current specifications break them. Rule `pd10131`, for example, requires every entity pool node to be connected to an arc, which the maps showing glyphs on their own break. The issues are therefore kept apart from the errors of `validate`; review them rather than rejecting a document because of them, see [issue #103](https://github.com/matthiaskoenig/libsbgnpy/issues/103). The rules are the ones of libSBGN with three XPath 2.0 expressions rewritten for the XSLT 1.0 processor of lxml, see [`libsbgnpy/schema/README.md`](https://github.com/matthiaskoenig/libsbgnpy/blob/develop/src/libsbgnpy/schema/README.md).
+    The rules were written for the earlier specifications, e.g., PD L1V1.3, and some of the reference maps of the current specifications break them. Rule `pd10131`, for example, requires every entity pool node to be connected to an arc, which the maps showing glyphs on their own break. The issues are therefore kept apart from the errors of `validate`; review them rather than rejecting a document because of them, see [issue #103](https://github.com/matthiaskoenig/libsbgnpy/issues/103). Rust implements the basic phase with native predicates. The tests compare the diagnostics against the packaged rules run through lxml. See the [audit of all 69 findings and coverage gaps](schematron-triage.md) and [`libsbgnpy/schema/README.md`](https://github.com/matthiaskoenig/libsbgnpy/blob/develop/src/libsbgnpy/schema/README.md).
 
 ## Examples
 
