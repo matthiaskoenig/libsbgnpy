@@ -12,7 +12,7 @@ try {
   await page.route("**/*", route => new URL(route.request().url()).origin === new URL(url).origin
     ? route.continue() : route.abort());
   const pad = page.locator("sbgn-scratchpad");
-  const editor = pad.locator(".cm-content"), examples = pad.getByRole("combobox");
+  const editor = pad.locator(".cm-content"), examples = pad.getByRole("combobox", {name: "Example"});
   const status = pad.getByRole("status"), stop = pad.locator("[data-stop]");
   const save = pad.locator("[data-save]");
   const panel = key => pad.locator(`[data-panel=${key}]`);
@@ -26,20 +26,117 @@ try {
 
   await page.goto(url);
   await finished(/positive influence/);
+  const preview = panel("preview"), svg = preview.locator("svg");
+  const canvas = preview.locator(".sb-canvas");
+  assert.ok(await preview.isVisible());
+  assert.equal(await svg.count(), 1, await canvas.textContent());
+  const view = () => svg.getAttribute("viewBox");
+  const initial = await view();
+  await preview.locator('[data-sbgn-id="a"]').click();
+  assert.match(await preview.locator(".sb-inspector").textContent(), /a · biological activity/);
+  await preview.locator("[data-in]").click();
+  const zoomed = await view();
+  assert.notEqual(zoomed, initial);
+  const {x, y} = await canvas.boundingBox();
+  await page.mouse.move(x + 50, y + 50);
+  await page.mouse.down();
+  await page.mouse.move(x + 85, y + 70, {steps: 3});
+  await page.mouse.up();
+  assert.notEqual(await view(), zoomed);
+  await preview.locator("[data-fit]").click();
+  assert.equal(await view(), initial);
+  const theme = preview.getByRole("combobox", {name: "Map theme"});
+  await preview.locator("[data-in]").click();
+  await theme.selectOption("dark");
+  await svg.waitFor();
+  assert.equal(await preview.locator("[data-scale]").textContent(), "100%");
+  assert.equal(await svg.locator(":scope > rect").first().getAttribute("fill"), "#111827");
+  const image = async format => {
+    const download = page.waitForEvent("download");
+    await preview.locator(`[data-${format}]`).click();
+    const file = await download;
+    assert.equal(file.suggestedFilename(), "map." + format);
+    const bytes = await readFile(await file.path());
+    await file.delete();
+    return bytes;
+  };
+  const exported = (await image("svg")).toString();
+  assert.match(exported, /Signal/);
+  assert.match(exported, /#111827/);
+  const raster = await image("png");
+  assert.equal(raster.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+  assert.equal(raster.readUInt32BE(16), 2 * Number(await svg.getAttribute("width")));
+
+  // Python can post arbitrary worker messages. Only allow static SVG geometry.
+  const safe = await page.evaluate(async () => {
+    const {safeSvg} = await import(new URL("../playground/svg.mjs", location.href));
+    const map = safeSvg(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" onload="bad()">
+      <script>bad()</script><foreignObject/><image href="https://invalid.example"/>
+      <g style="display:none"><path d="M1 1L2 2" fill="url(https://invalid.example)"/></g>
+      <text>&lt;label&gt;</text>
+    </svg>`);
+    return new XMLSerializer().serializeToString(map);
+  });
+  assert.doesNotMatch(safe, /bad|foreignObject|style=|invalid.example/);
+  assert.match(safe, /&lt;label&gt;/);
+  await theme.selectOption("default");
+  await svg.waitFor();
   await pad.locator("[data-tab=console]").click();
   assert.match(await panel("console").innerText(), /Created 2 activities/);
+  await editor.fill(`from libsbgnpy import core
+from js import postMessage
+postMessage("ignored")
+doc = core.read(xml)
+assert core.render_svg(doc).startswith("<svg")
+assert core.render_png(doc, scale=2)[1:4] == b"PNG"
+print("Local rendering works")`);
+  await finished(/Local rendering works/, "console");
+  await examples.selectOption("Local rendering");
+  await finished(/Enzyme/);
+  assert.ok(await preview.isVisible());
+  const enzyme = svg.locator('[data-sbgn-id="e"] > g').first();
+  assert.equal(await enzyme.getAttribute("fill"), "#ffdab8");
+  const source = await editor.innerText();
+  await editor.fill(source.replace("Enzyme", "Kinase").replace("#ffdab8", "#80efcb"));
+  // Keep the map visible during a live edit, with stale downloads disabled.
+  assert.match(await svg.textContent(), /Enzyme/);
+  assert.ok(await preview.locator("[data-svg]").isDisabled());
+  await finished(/Kinase/);
+  assert.match(await svg.textContent(), /Kinase/);
+  assert.equal(await enzyme.getAttribute("fill"), "#80efcb");
+  await editor.fill(`from libsbgnpy import core, rendering
+from pathlib import Path
+picture = core.read(xml)
+rendering.save(picture, "map.png", width=360, theme="colorful")
+assert Path("map.png").read_bytes()[1:4] == b"PNG"`);
+  await finished(/Glucose/);
+  assert.equal(await svg.getAttribute("width"), "360");
+  assert.equal(await theme.inputValue(), "colorful");
+  await theme.selectOption("default");
+  await svg.waitFor();
   await examples.selectOption("Process description");
   await finished(/consumption/);
   assert.match(await panel("xml").textContent(), /production/);
   assert.equal((await panel("xml").textContent()).match(/<port /g)?.length, 2);
+  await examples.selectOption("Entity relationship");
+  await finished(/bindingStyle/);
+  assert.equal(await svg.locator("linearGradient stop").count(), 2);
+  assert.match(await svg.locator('[data-sbgn-id="a"] > g').first().getAttribute("fill"), /^url\(#sbgn-preview-/);
   await examples.selectOption("Find a validation error");
   await finished(/error.*chemical/is, "findings");
   await examples.selectOption("Compare checks");
   await finished(/validate_schematron/, "console");
   await examples.selectOption("Edit a label");
   await finished(/Fructose/);
+  await editor.fill('xml = "<broken"');
+  await finished(/error/i, "findings");
+  assert.ok(await preview.locator("[data-svg]").isDisabled());
+  assert.equal(await svg.count(), 0);
   await editor.fill('xml = xml.replace("Glucose", "Sorbitol")');
   await finished(/Sorbitol/);
+  assert.match(await svg.textContent(), /Sorbitol/);
+  await pad.locator("[data-tab=xml]").click();
+  assert.ok(await panel("xml").isVisible());
   const download = page.waitForEvent("download");
   await save.click();
   const file = await download;
@@ -50,6 +147,7 @@ try {
     buffer: Buffer.from('<sbgn xmlns="http://sbgn.org/libsbgn/0.3"><map id="local" language="activity flow"/></sbgn>'),
   });
   await status.filter({hasText: /Done/}).waitFor();
+  await pad.locator("[data-tab=console]").click();
   await panel("console").filter({hasText: "local"}).waitFor();
   await finished(/local activity flow/, "console");
   await examples.selectOption("Edit a label");
@@ -57,13 +155,14 @@ try {
   await pad.locator("[data-live]").uncheck();
   await editor.fill("raise ValueError('bad input')");
   assert.ok(await save.isDisabled());
+  assert.ok(await preview.locator("[data-png]").isDisabled());
   await pad.locator("[data-run]").click();
   await status.filter({hasText: "Failed"}).waitFor();
   assert.match(await panel("console").innerText(), /ValueError: bad input/);
   await editor.fill("print('recovered')");
   await editor.press("Control+Enter");
   await finished(/Glucose/);
-  assert.ok(await panel("xml").isVisible());
+  assert.ok(await preview.isVisible());
   await editor.fill("while True: pass");
   await editor.press("Control+Enter");
   await status.filter({hasText: "Running"}).waitFor();
@@ -80,6 +179,43 @@ try {
   assert.ok(await pad.evaluate(el => el.scrollWidth <= el.clientWidth));
   await page.goto(new URL("../", url).href);
   await finished(/positive influence/);
+  assert.ok(await svg.isVisible());
+  await page.goto(new URL("../gallery/", url).href);
+  const gallery = page.locator("sbgn-gallery");
+  const cards = gallery.locator(".gallery-grid button:visible");
+  await cards.first().waitFor();
+  assert.ok(await gallery.evaluate(el => el.scrollWidth <= el.clientWidth));
+  assert.equal(await cards.count(), 61);
+  const search = gallery.getByRole("searchbox");
+  await gallery.getByRole("button", {name: "Activity Flow", exact: true}).click();
+  assert.equal(await cards.count(), 11);
+  await search.fill("glycolysis");
+  assert.match(await gallery.getByRole("status").innerText(), /No matching maps/);
+  await gallery.getByRole("button", {name: "All", exact: true}).click();
+  assert.equal(await cards.count(), 1);
+  await cards.first().click();
+  const dialog = gallery.getByRole("dialog");
+  assert.ok(await dialog.isVisible());
+  assert.ok(await dialog.evaluate(el => el.scrollHeight <= el.clientHeight));
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({width: 1280, height: 900});
+  await search.fill("MAPK cascade submaps");
+  assert.equal(await cards.count(), 2);
+  await cards.last().click();
+  await dialog.locator("img").evaluate(img => img.decode());
+  assert.ok(await dialog.evaluate(el => el.scrollHeight <= el.clientHeight));
+  for (const link of await dialog.locator("[download]").all()) {
+    const pending = page.waitForEvent("download");
+    await link.click();
+    const asset = await pending;
+    assert.equal(await asset.suggestedFilename(), await link.getAttribute("download"));
+    assert.ok((await readFile(await asset.path())).length > 100);
+  }
+  await dialog.getByText("Open in scratchpad").click();
+  await finished(/map2/, "console");
+  assert.ok(await svg.isVisible());
+  await pad.locator("[data-reset]").click();
+  await finished(/map2/, "console");
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

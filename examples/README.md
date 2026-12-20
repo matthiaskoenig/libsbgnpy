@@ -18,6 +18,6 @@ python examples/read.py
 | [`validate.py`](validate.py) | validate against the SBGN schema, the specifications and the schematron rules |
 | [`ethanol.py`](ethanol.py) | build a map step by step and render it as an image |
 
-`ethanol.py` renders images with a web service and therefore needs an internet connection, all other examples run offline.
+All examples run offline. `ethanol.py` draws a PNG after each step with the local Rust renderer.
 
 The SBGN documents the examples read are in [`sbgn/`](sbgn).

@@ -4,7 +4,7 @@ This file provides guidance when working with code in this repository.
 
 ## Project
 
-`libsbgnpy` is a python library for the Systems Biology Graphical Notation (SBGN): the python bindings of the SBGN-ML schema plus reading, writing, validation and image rendering of SBGN documents. Pure library, no CLI entry points. Requires python >= 3.11, packaged with hatchling (version is read from `src/libsbgnpy/__init__.py`). Runtime dependencies are `xsdata` (XML binding), `lxml` (schema validation), `httpx2` (rendering web service; it verifies TLS against the certificate store of the operating system, so there is no `certifi` dependency) and `rich` (output of the examples).
+`libsbgnpy` provides Python bindings for SBGN-ML, reading, writing, validation and local SVG and PNG rendering. The package uses maturin and requires Python >= 3.11.5. Runtime dependencies are `xsdata`, `lxml` and `rich`.
 
 ## Commands
 
@@ -17,7 +17,6 @@ uv run pre-commit install
 pytest                                    # all tests
 pytest tests/test_io.py                   # single file
 pytest tests/test_io.py::test_upconvert   # single test
-pytest -m network                         # tests querying the rendering web service (deselected by default)
 tox r -e py3.14                           # single tox env (py3.11-3.15 available)
 tox run-parallel                          # full matrix + ty, run before opening a pull request
 
@@ -53,7 +52,7 @@ The subtle part is the raw XML of `notes` and `extension`: the schema allows arb
 
 Reading keeps a value outside of an enumeration (an unknown glyph class or version) as a string and logs the xsdata `ConverterWarning` instead of emitting it.
 
-**`image.py` - rendering.** `render_sbgn` posts the document to the rendering web service at `RENDER_URL` with an `httpx2` client which does not follow redirects, and writes the returned PNG; it needs network access and is the only module which does. The tests answer the requests with a local HTTP server or an `httpx2.MockTransport` passed to `_client`.
+**`image.py` and `rendering.py`** use the Rust renderer in `crates/render`. `render_sbgn` accepts a dataclass or document dictionary and atomically saves a local SVG or PNG. The Pyodide scratchpad uses the same Python entry points with the WASM engine.
 
 `console.py` (rich console, for scripts and examples) and `log.py` provide the shared output/logging. Modules get their logger from the standard library with `logging.getLogger(__name__)`. The package never configures logging: no handlers, no levels, only a `NullHandler` on the `libsbgnpy` logger; `log.enable_rich_logging()` is the opt-in for scripts. Library code logs, it does not print, and log calls use lazy `%s` formatting rather than f-strings (enforced by ruff `G`).
 
@@ -63,7 +62,7 @@ Reading keeps a value outside of an enumeration (an unknown glyph class or versi
 
 - Type checking is done with [ty](https://docs.astral.sh/ty/) (mypy was removed in 0.6.0). `[tool.ty.terminal] error-on-warning = true` means warnings fail the check, so the tree must stay at zero diagnostics; the checked python version is inferred from `project.requires-python`. Suppress a diagnostic with a rule-specific `# ty: ignore[rule-name]`, never a blanket `# type: ignore`. ty also runs as a pre-commit hook (`--extra dev`).
 - Every module, class and function carries full type annotations and a google-style docstring. The generated bindings are exempt from the docstring rules, see `[lint.per-file-ignores]` in `.ruff.toml`.
-- `examples/` at the top level holds the runnable usage examples, they are not part of the package and every one of them is run by `tests/test_examples.py` in a temporary working directory. `examples/sbgn/` holds the documents they read. Only `examples/ethanol.py` needs network access, it is marked as `network` like `test_render_sbgn` and only runs with `pytest -m network`.
+- `examples/` at the top level holds the runnable usage examples, they are not part of the package and every one of them is run by `tests/test_examples.py` in a temporary working directory. `examples/sbgn/` holds the documents they read. All examples run offline.
 - `tests/data/` holds the reference maps of the SBGN specifications, one directory per map language (`AF`, `ER`, `PD`); `tests/test_data.py` reads, writes and validates all of them. `tests/data/schematron/` holds the test files of the schematron rules, they break the rules on purpose and are not part of the corpus.
 - Markdown carries no hard line wraps: a paragraph, a list item or a table row is a single line and the wrapping is left to the editor.
 - Release notes go in `release-notes/` as part of a release commit.

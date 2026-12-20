@@ -7,10 +7,11 @@ Create a pathway, edit an existing map or check an SBGN-ML file. [libsbgn-core](
 
 [Create a map](core.md){ .md-button .md-button--primary }
 [Read a file](io.md){ .md-button }
+[Browse the map gallery](gallery.md){ .md-button }
 
 ## Try libsbgnpy
 
-Change `Signal` to a new label and inspect the SBGN-ML. Choose **Process description** to see how ports connect a reaction, or open a local file. The [scratchpad](pyodide.md) loads Python and Rust in your browser on first use.
+Change `Signal` to a new label and inspect the preview. Choose **Local rendering** to edit the enzyme color, then download an SVG or PNG. Choose **Process description** to see how ports connect a reaction, or open a local file. The [scratchpad](pyodide.md) loads Python and Rust in your browser on first use.
 
 <sbgn-scratchpad>
   <noscript>Enable JavaScript to run the examples in your browser.</noscript>
@@ -55,7 +56,7 @@ A pathway drawn by hand is a picture: a human sees what it means, a machine sees
 - **[Notes and extensions](extensions.md)** - the arbitrary XML which SBGN elements carry, written and read back as XML.
 - **[Render information](render.md)** - colors, gradients and styles of a map, stored as an extension.
 - **[Validation](validation.md)** - validation of a document against the SBGN XSD schema, the rules of the SBGN specifications which the schema lacks and the schematron rules of the SBGN languages.
-- **[Images](images.md)** - rendering of a map as a PNG through a web service.
+- **[Images](images.md)** - draw a map locally as SVG or PNG and customize colors and resolution.
 
 ## For agents
 

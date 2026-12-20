@@ -23,7 +23,7 @@ export async function createLibSbgn(source = new URL("./runtime/libsbgn-core.was
   if (WebAssembly.Module.imports(module).length) throw new Error("Expected an import-free WASM module");
   const { exports: api } = await WebAssembly.instantiate(module);
   if (!(api.memory instanceof WebAssembly.Memory) ||
-      !["sbgn_abi_version", "sbgn_request_limit", "sbgn_alloc", "sbgn_run", "sbgn_output", "sbgn_release"]
+      !["sbgn_abi_version", "sbgn_request_limit", "sbgn_alloc", "sbgn_run", "sbgn_render", "sbgn_output", "sbgn_release"]
         .every(name => typeof api[name] === "function") ||
       api.sbgn_abi_version() !== 1) {
     throw new Error("Unsupported libsbgn WASM ABI");
@@ -32,7 +32,7 @@ export async function createLibSbgn(source = new URL("./runtime/libsbgn-core.was
   const encoder = new TextEncoder();
   const decoder = new TextDecoder("utf-8", { fatal: true });
   const limit = api.sbgn_request_limit();
-  function run(payload) {
+  function encode(payload) {
     const json = JSON.stringify(payload, (_, value) => {
       if (typeof value === "number" && !Number.isFinite(value)) {
         throw new TypeError("SBGN input must contain finite JSON numbers");
@@ -40,13 +40,18 @@ export async function createLibSbgn(source = new URL("./runtime/libsbgn-core.was
       return value;
     });
     if (!json) throw new TypeError("Expected a JSON request");
-    const response = JSON.parse(request(json));
+    return json;
+  }
+  function run(payload) {
+    const response = JSON.parse(request(encode(payload)));
     if (!response.ok) throw new SbgnError(response.error);
     return response.result;
   }
 
   // Pyodide uses the native JSON interface directly to avoid extra conversions.
-  function request(json) {
+  const request = json => call(json, false);
+  const renderBytes = json => call(json, true);
+  function call(json, binary) {
     if (typeof json !== "string") throw new TypeError("Expected JSON text");
     if (json.length > limit) throw new RangeError("SBGN request too large");
     const bytes = encoder.encode(json);
@@ -55,11 +60,12 @@ export async function createLibSbgn(source = new URL("./runtime/libsbgn-core.was
     if (!pointer) throw new RangeError("Cannot allocate SBGN request");
     try {
       new Uint8Array(api.memory.buffer, pointer, bytes.length).set(bytes);
-      const length = api.sbgn_run();
+      const length = binary ? api.sbgn_render() : api.sbgn_run();
       if (!length) throw new Error("SBGN request failed");
       // Running the engine may grow memory and detach the input view.
-      const output = new Uint8Array(api.memory.buffer, api.sbgn_output() >>> 0, length);
-      return decoder.decode(output);
+      const output = new Uint8Array(api.memory.buffer, api.sbgn_output() >>> 0, Math.abs(length));
+      if (length < 0) throw new SbgnError(decoder.decode(output));
+      return binary ? output.slice() : decoder.decode(output);
     } finally {
       api.sbgn_release();
     }
@@ -88,6 +94,9 @@ export async function createLibSbgn(source = new URL("./runtime/libsbgn-core.was
   return Object.freeze({
     mapBuilder,
     request,
+    renderBytes,
+    renderSvg: (document, options = {}) => decoder.decode(renderBytes(encode({document, options, format: "svg"}))),
+    renderPng: (document, options = {}) => renderBytes(encode({document, options, format: "png"})),
     run,
     newDocument: (id, language) => run({op: "new_document", id, language}),
     mapLanguage: ({version, language}) => run({op: "language_of", version, language}),

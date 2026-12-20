@@ -7,10 +7,26 @@ Use "kind" for the SBGN class and plural names for collections.
 import json
 from typing import Any
 
+from libsbgnpy._native import render as _render
 from libsbgnpy._native import request
 
 Document = dict[str, Any]
 Finding = dict[str, Any]
+
+
+def _image(document: Document, fmt: str, options: dict[str, Any]) -> bytes:
+    payload = {"document": document, "format": fmt, "options": options}
+    return bytes(_render(json.dumps(payload, allow_nan=False)))
+
+
+def render_svg(document: Document, **options: Any) -> str:
+    """Draw a map locally. Select map_id, theme, padding, background, width or styles."""
+    return _image(document, "svg", options).decode("utf-8")
+
+
+def render_png(document: Document, **options: Any) -> bytes:
+    """Rasterize a document locally. Use scale or width to adjust the resolution."""
+    return _image(document, "png", options)
 
 
 def _run(op: str, **kwargs: Any) -> Any:

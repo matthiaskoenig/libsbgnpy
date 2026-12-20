@@ -12,3 +12,4 @@ crate-type = ["cdylib"]
 
 [dependencies]
 libsbgn-core.workspace = true
+libsbgn-render.workspace = true

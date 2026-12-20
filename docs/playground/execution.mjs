@@ -11,6 +11,7 @@ export class Execution {
 
   invalidate() {
     clearTimeout(this.timer);
+    this.imagePort?.close();
     this.pending = false;
     this.revision++;
   }
@@ -32,19 +33,14 @@ export class Execution {
       if (!this.worker) {
         const worker = new Worker(new URL("./worker.mjs", import.meta.url), {type: "module"});
         this.worker = worker;
-        worker.onmessage = ({data}) => {
-          if (worker !== this.worker) return;
-          if (data.status) {
-            if (this.active === this.revision) this.update(data);
-          } else {
-            this.finish(data);
-          }
-        };
         worker.onerror = event => {
           if (worker === this.worker) this.fail(event.message || "Could not start Python.");
         };
       }
-      this.worker.postMessage(this.snapshot());
+      this.send(this.snapshot(), data => {
+        if (!data.status) this.finish(data);
+        else if (this.active === this.revision) this.update(data);
+      });
     } catch (error) {
       this.fail(error.message);
     }
@@ -62,6 +58,24 @@ export class Execution {
     this.worker?.terminate();
     this.worker = null;
     this.finish({error});
+  }
+
+  // Accept replies only through a private channel. Python code can call
+  // postMessage itself and must never impersonate a completed run or download.
+  send(request, done) {
+    const {port1, port2} = new MessageChannel();
+    const worker = this.worker;
+    port1.onmessage = ({data}) => {
+      if (!data.status) port1.close();
+      if (worker === this.worker) done(data);
+    };
+    worker.postMessage(request, [port2]);
+    return port1;
+  }
+
+  image(format, theme, done) {
+    this.imagePort?.close();
+    this.imagePort = this.send({format, theme}, done);
   }
 
   stop() {

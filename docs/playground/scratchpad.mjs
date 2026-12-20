@@ -1,3 +1,5 @@
+import {preview, download} from "./preview.mjs";
+import {galleryExample} from "./gallery.mjs";
 import {Execution} from "./execution.mjs";
 import {examples, sample, uploaded} from "./examples.mjs";
 
@@ -45,11 +47,13 @@ class Scratchpad extends HTMLElement {
         </div>
         <div class="sb-results">
           <div class="sb-bar">
-            <button data-tab="xml" aria-pressed="true">SBGN-ML</button>
+            <button data-tab="preview" aria-pressed="true">Preview</button>
+            <button data-tab="xml" aria-pressed="false">SBGN-ML</button>
             <button data-tab="findings" aria-pressed="false">Findings <span></span></button>
             <button data-tab="console" aria-pressed="false">Console</button>
           </div>
-          <pre tabindex="0" data-panel="xml" aria-label="Generated SBGN-ML"></pre>
+          <div data-panel="preview"></div>
+          <pre tabindex="0" data-panel="xml" hidden aria-label="Generated SBGN-ML"></pre>
           <div tabindex="0" data-panel="findings" hidden></div>
           <pre tabindex="0" data-panel="console" aria-label="Python output" hidden></pre>
         </div>
@@ -59,13 +63,13 @@ class Scratchpad extends HTMLElement {
         <button data-save disabled>Save SBGN-ML</button>
       </div>`;
     const get = selector => this.querySelector(selector);
-    const select = get("select"), reset = get("[data-reset]"), open = get("[data-open]");
+    const select = get(".sb-tools select"), reset = get("[data-reset]"), open = get("[data-open]");
     const run = get("[data-run]"), stop = get("[data-stop]"), file = get("[type=file]");
     const live = get("[data-live]"), save = get("[data-save]"), screen = get("[data-screen]");
     const status = get("[role=status]"), count = get("[data-tab=findings] span");
     const xml = get("[data-panel=xml]"), findings = get("[data-panel=findings]");
     const output = get("[data-panel=console]");
-    let selectedTab = "xml";
+    let selectedTab = "preview";
     const switchTo = (key, remember = true) => {
       if (remember) selectedTab = key;
       for (const tab of this.querySelectorAll("[data-tab]")) {
@@ -86,9 +90,14 @@ class Scratchpad extends HTMLElement {
     }, {signal});
 
     let tools, result, input, selected = Object.keys(examples)[0];
+    const filename = () => selected === "upload"
+      ? input.name.replace(/\.(sbgn|xml)$/i, "") + "-edited" : "map";
+    const map = preview(get("[data-panel=preview]"), (format, theme, done) => this.execution.image(format, theme, done), filename);
     const drafts = new Map(Object.entries(examples));
-    const invalidate = message => {
+    const invalidate = (message, updating = false) => {
       result = undefined;
+      if (updating) map.updating();
+      else map.reset(message);
       save.disabled = true;
       status.textContent = message;
       count.textContent = xml.textContent = findings.textContent = output.textContent = "";
@@ -102,12 +111,14 @@ class Scratchpad extends HTMLElement {
       }
       output.textContent = [data.output, data.error].filter(Boolean).join("\n") || "No console output.";
       if (data.error) {
+        map.reset("Fix the error in Console to update the preview.");
         switchTo("console", false);
         status.textContent = "Failed";
         return;
       }
       switchTo(selectedTab);
       result = data.xml;
+      map.show(data.svg, data.previewError, data.theme);
       tools.showXML(xml, result);
       showFindings(findings, data.findings);
       const n = data.findings.length;
@@ -117,12 +128,13 @@ class Scratchpad extends HTMLElement {
       status.textContent = n ? `Done · ${n} finding${n === 1 ? "" : "s"}` : "Done · No findings";
     };
     this.execution = new Execution(() => ({
-      code: this.editor.text(), xml: selected === "upload" ? input.xml : sample,
+      code: this.editor.text(), theme: map.theme(), xml: selected === "upload" ? input.xml : sample,
     }), update);
 
     const change = (manual = false, delay = 0) => {
+      if (manual) map.reset("", true);
       if (manual || live.checked) {
-        invalidate("Queued…");
+        invalidate("Queued…", delay > 0);
         this.execution.schedule(delay);
         stop.disabled = false;
       } else {
@@ -132,15 +144,16 @@ class Scratchpad extends HTMLElement {
       }
     };
     const load = () => {
+      map.reset("", true);
       this.editor.load(drafts.get(selected));
       switchTo(selected === "Find a validation error" ? "findings"
-        : ["Compare checks", "upload"].includes(selected) ? "console" : "xml");
+        : selected === "Compare checks" ? "console" : "preview");
       change();
     };
     try {
       tools = await import("./runtime/editor.mjs");
       if (signal.aborted) return;
-      this.editor = tools.editor(get(".sb-editor"), () => change(true), () => change(false, 500));
+      this.editor = tools.editor(get(".sb-editor"), () => change(true), () => change(false, 300));
     } catch (error) {
       switchTo("console");
       status.textContent = "Cannot load editor";
@@ -148,6 +161,23 @@ class Scratchpad extends HTMLElement {
       return;
     }
     for (const key of drafts.keys()) select.add(new Option(key, key));
+    const openDocument = source => {
+      select.querySelector('[value="upload"]')?.remove();
+      select.add(new Option(source.name, "upload"));
+      input = source;
+      drafts.set("upload", source.code);
+      selected = select.value = "upload";
+    };
+    const key = new URL(location.href).searchParams.get("map");
+    let galleryError;
+    if (key) {
+      try {
+        openDocument(await galleryExample(key, signal));
+      } catch (error) {
+        galleryError = error;
+      }
+      if (signal.aborted) return;
+    }
     for (const control of [run, select, reset, open, live]) control.disabled = false;
     select.onchange = () => {
       drafts.set(selected, this.editor.text());
@@ -164,7 +194,7 @@ class Scratchpad extends HTMLElement {
       stop.disabled = true;
     };
     reset.onclick = () => {
-      drafts.set(selected, selected === "upload" ? uploaded : examples[selected]);
+      drafts.set(selected, selected === "upload" ? input.code : examples[selected]);
       load();
     };
     open.onclick = () => file.click();
@@ -175,25 +205,18 @@ class Scratchpad extends HTMLElement {
       try {
         const text = await source.text();
         if (signal.aborted) return;
-        if (selected !== "upload") drafts.set(selected, this.editor.text());
-        select.querySelector('[value="upload"]')?.remove();
-        select.add(new Option(source.name, "upload"));
-        input = {name: source.name, xml: text};
-        drafts.set("upload", uploaded);
-        selected = select.value = "upload";
+        drafts.set(selected, this.editor.text());
+        openDocument({name: source.name, xml: text, code: uploaded});
         load();
       } catch (error) {
         status.textContent = error.message;
       }
     };
-    save.onclick = () => {
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(new Blob([result], {type: "application/xml"}));
-      link.download = selected === "upload" ? input.name.replace(/\.(sbgn|xml)$/i, "") + "-edited.sbgn" : "map.sbgn";
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-    };
-    load();
+    save.onclick = () => download(result, "application/xml", filename() + ".sbgn");
+    if (galleryError) {
+      this.editor.load(drafts.get(selected));
+      status.textContent = galleryError.message;
+    } else load();
   }
 }
 

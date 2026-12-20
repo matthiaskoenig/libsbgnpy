@@ -31,6 +31,45 @@ doc = m.build()
 for arc in doc["maps"][0]["arcs"]:
     print(arc["kind"], arc["source"], arc["target"])`,
 
+  "Local rendering": `from libsbgnpy import core, render_sbgn
+
+m = core.MapBuilder("reaction")
+m.glyph("a", "simple chemical", "A", x=0, y=0)
+m.process("p", x=130, y=0)
+m.glyph("b", "simple chemical", "B", x=260, y=0)
+m.glyph("e", "macromolecule", "Enzyme", x=130, y=-95)
+m.connect("a", "p", "consumption")
+m.connect("p", "b", "production")
+m.connect("e", "p", "catalysis")
+
+reaction = m.build()
+render_sbgn(reaction, "reaction.svg", styles={
+    "e": {"fill": "#ffdab8", "stroke": "#be4a20"},
+    "b": {"fill": "#c4f2e7"},
+})`,
+
+  "Entity relationship": `from libsbgnpy import core
+
+m = core.MapBuilder("binding", "ER")
+m.glyph("a", "entity", "Ligand", x=0, y=0)
+m.glyph("b", "entity", "Receptor", x=230, y=0)
+m.connect("a", "b", "interaction")
+doc = m.build()
+
+style = core.write_render({
+    "id": "bindingStyle",
+    "colors": [{"id": "blue", "value": "#8fcbef"}],
+    "gradients": [{"id": "sky", "stops": [
+        {"offset": "0%", "color": "#ffffff"},
+        {"offset": "100%", "color": "blue"},
+    ]}],
+    "styles": [{"ids": "a", "graphics": {
+        "fill": "sky", "stroke": "#145681",
+    }}],
+})
+assert not core.validate_render(style)
+doc["maps"][0]["extensions"] = [style]`,
+
   "Edit a label": `from libsbgnpy import core
 
 doc = core.read(xml)

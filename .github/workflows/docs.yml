@@ -47,6 +47,8 @@ jobs:
           npm ci --prefix js
           npm run build --prefix js
           npm test --prefix js
+      - name: Render the map gallery
+        run: uv run --locked python scripts/render_gallery.py --site
       - name: Build the documentation
         # the API reference is rendered from the docstrings by mkdocstrings,
         # so the package has to be importable
