@@ -63,7 +63,7 @@ fn main() -> Result<(), String> {
 }
 ```
 
-Start with the [core guide](https://matthiaskoenig.github.io/libsbgnpy/core/), [JavaScript bindings](https://github.com/matthiaskoenig/libsbgnpy/tree/develop/js) or [browser scratchpad](https://matthiaskoenig.github.io/libsbgnpy/pyodide/). To run this checkout, install Rust, then run `uv sync --extra dev` and `cargo test --workspace`. See [development](https://matthiaskoenig.github.io/libsbgnpy/development/) to build the scratchpad.
+Start with the [core guide](https://matthiaskoenig.github.io/libsbgnpy/core/), [JavaScript bindings](https://github.com/matthiaskoenig/libsbgnpy/tree/develop/js) or [browser scratchpad](https://matthiaskoenig.github.io/libsbgnpy/pyodide/). To run this checkout, install Rust, then run `uv sync --extra dev` and `cargo test --workspace`. See [the development guide](https://github.com/matthiaskoenig/libsbgnpy/blob/develop/docs/development.md#documentation) to build the scratchpad.
 
 The documentation is at **[matthiaskoenig.github.io/libsbgnpy](https://matthiaskoenig.github.io/libsbgnpy)**:
 
@@ -71,7 +71,6 @@ The documentation is at **[matthiaskoenig.github.io/libsbgnpy](https://matthiask
 - [SBGN maps](https://matthiaskoenig.github.io/libsbgnpy/maps/) — the object model
 - [Reading and writing](https://matthiaskoenig.github.io/libsbgnpy/io/), [notes and extensions](https://matthiaskoenig.github.io/libsbgnpy/extensions/), [render information](https://matthiaskoenig.github.io/libsbgnpy/render/), [validation](https://matthiaskoenig.github.io/libsbgnpy/validation/), [images](https://matthiaskoenig.github.io/libsbgnpy/images/)
 - [API reference](https://matthiaskoenig.github.io/libsbgnpy/api/)
-- [Contributing](https://matthiaskoenig.github.io/libsbgnpy/development/)
 
 Runnable examples are in [`examples/`](./examples), the release notes in [`release-notes/`](./release-notes).
 
