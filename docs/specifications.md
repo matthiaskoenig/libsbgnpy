@@ -165,7 +165,7 @@ map.glyph.append(
     )
 )
 print(check_map(map))
-# ["map 'm': glyph 'g1' has the class 'biological activity', which is no glyph class of process description"]
+# ["map 'm': glyph 'g1' has the class 'biological activity', which is invalid for process description (PD). Valid in activity flow (AF)."]
 ```
 
 The validation rules of the language specifications, e.g., that a consumption arc connects an entity pool node with a process, are checked by `validate_schematron`, see [Schematron rules](validation.md#schematron-rules).

@@ -8,7 +8,15 @@ the functions to read, write, validate and render SBGN documents.
 import logging
 
 from libsbgnpy import core
-from libsbgnpy.core import MapBuilder, get_by_id, read, validate_schema, write
+from libsbgnpy.core import (
+    ARC_CLASSES,
+    GLYPH_CLASSES,
+    MapBuilder,
+    get_by_id,
+    read,
+    validate_schema,
+    write,
+)
 from libsbgnpy.image import RenderError, render_sbgn
 from libsbgnpy.io import (
     element_from_string,
@@ -71,6 +79,8 @@ __version__ = "0.11.0"
 logging.getLogger(__name__).addHandler(logging.NullHandler())
 
 __all__ = [
+    "ARC_CLASSES",
+    "GLYPH_CLASSES",
     "LATEST",
     "LATEST_MAP_VERSIONS",
     "SPECIFICATIONS",

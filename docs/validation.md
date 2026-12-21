@@ -88,7 +88,7 @@ The schema has a single enumeration of glyph classes and of arc classes for all 
 - every glyph and every arc has a class of the language of the map, e.g., a `biological activity` is no glyph of a process description.
 
 ```
-map 'm': glyph 'g1' has the class 'biological activity', which is no glyph class of process description
+map 'm': glyph 'g1' has the class 'biological activity', which is invalid for process description (PD). Valid in activity flow (AF).
 ```
 
 A deprecated class, e.g., the `perturbation` activity node of an activity flow map, is no error, it is logged as a warning. The checks are also available on a document which was read or created in python, as `check_sbgn` and `check_map`. Default validation also resolves arc endpoints, callout targets, compartments, submaps and tags. For example, an arc cannot refer to a glyph from another map. A terminal can refer to a tag on the map selected by its parent submap.

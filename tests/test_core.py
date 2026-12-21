@@ -148,6 +148,57 @@ def test_builder() -> None:
         m.process("p", x=0, y=0).build()
 
 
+def test_builder_language_findings() -> None:
+    """Keep the map editable and report every mismatch through normal checks."""
+    from libsbgnpy import ArcClass, GlyphClass, MapBuilder
+
+    builder = MapBuilder("reaction")
+    activity = builder.glyph("a", GlyphClass.BIOLOGICAL_ACTIVITY, x=0, y=0)
+    process = builder.process("p", x=120, y=0)
+    arc = builder.connect(activity, process, "positive influence")
+    xml = core.write(builder.build())
+    findings = core.check(xml)
+    assert findings == core.validate(xml)
+    assert [(f["severity"], f["code"], f["element_id"]) for f in findings] == [
+        ("error", "class.language", "a"),
+        ("error", "class.language", "arc1"),
+    ]
+    kinds = ["biological activity", "positive influence"]
+    for finding, kind in zip(findings, kinds, strict=True):
+        assert kind in finding["message"]
+        assert "process description" in finding["message"]
+        assert "activity flow" in finding["message"]
+
+    activity.kind = "simple chemical"
+    arc.kind = ArcClass.CONSUMPTION
+    assert core.validate(core.write(builder.build())) == []
+
+
+def test_builder_class_sets() -> None:
+    """The public class sets agree with validation for every map language."""
+    from libsbgnpy import ARC_CLASSES, GLYPH_CLASSES, ArcClass, GlyphClass, MapLanguage
+    from libsbgnpy.specification import DEPRECATED_GLYPH_CLASSES
+
+    for language in MapLanguage:
+        builder = core.MapBuilder("m", language)
+        for glyph in GlyphClass:
+            builder.glyph(glyph.name, glyph, x=240, y=0)
+        for arc in ArcClass:
+            builder.connect("AND", "OR", arc, id=f"arc_{arc.name}")
+
+        findings = core.check(core.write(builder.build()))
+        errors = {f["element_id"] for f in findings if f["severity"] == "error"}
+        deprecated = DEPRECATED_GLYPH_CLASSES[language]
+        invalid_glyphs = set(GlyphClass) - GLYPH_CLASSES[language] - deprecated
+        invalid_arcs = set(ArcClass) - ARC_CLASSES[language]
+        assert errors == {g.name for g in invalid_glyphs} | {
+            f"arc_{a.name}" for a in invalid_arcs
+        }
+        assert {f["element_id"] for f in findings if f["severity"] == "warning"} == {
+            g.name for g in deprecated
+        }
+
+
 def test_object_endpoints_and_edits() -> None:
     """Builder edits follow object identity and builds are independent."""
     from libsbgnpy import ArcClass, GlyphClass, MapBuilder, MapLanguage

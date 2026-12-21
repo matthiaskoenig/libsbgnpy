@@ -3,13 +3,13 @@ use std::collections::{HashMap, HashSet};
 
 use serde::Deserialize;
 
-use crate::{
-    Arc, BoundingBox, Document, Glyph, Port, Start, Vocabulary, Waypoint, schema, specifications,
-};
+use crate::{Arc, BoundingBox, Document, Glyph, Port, Start, Waypoint, schema};
 
 /// Construct one versioned map. Coordinates are **centers** in SBGN map units.
 /// Add endpoints before connecting them. Use the resulting document directly
 /// for nested glyphs, arc groups, bends and custom ports.
+/// The builder accepts SBGN-ML classes across languages. Use [`crate::check`]
+/// or [`crate::validate`] on the XML to find all classes outside the map language.
 ///
 /// ```
 /// use libsbgn_core::{MapBuilder, validate_schematron, write};
@@ -25,7 +25,6 @@ use crate::{
 /// ```
 pub struct MapBuilder {
     document: Document,
-    vocabulary: &'static Vocabulary,
     ids: HashSet<String>,
     glyphs: HashMap<String, usize>,
     next_arc: usize,
@@ -73,15 +72,11 @@ impl MapBuilder {
     /// Select the latest registered specification for PD, AF or ER.
     pub fn new(id: &str, language: impl AsRef<str>) -> Result<Self, String> {
         let document = Document::new(id, language)?;
-        let language = document.maps[0]
-            .resolved_language()
-            .ok_or("Unknown map language")?;
         let mut ids = HashSet::new();
         id_available(&ids, id)?;
         ids.insert(id.into());
         Ok(Self {
             document,
-            vocabulary: &specifications().languages[language],
             ids,
             glyphs: HashMap::new(),
             next_arc: 1,
@@ -115,11 +110,8 @@ impl MapBuilder {
         size: Size,
     ) -> Result<GlyphRef, String> {
         let kind = kind.as_ref();
-        if !self.vocabulary.glyphs.iter().any(|g| g == kind) {
-            return Err(format!(
-                "Unknown {} glyph class '{kind}'",
-                self.vocabulary.abbreviation
-            ));
+        if !schema::enumeration("glyph", "class").contains(&kind) {
+            return Err(format!("Unknown glyph class '{kind}' for glyph '{id}'"));
         }
         id_available(&self.ids, id)?;
         let (w, h) = match kind {
@@ -188,11 +180,8 @@ impl MapBuilder {
     ) -> Result<&Arc, String> {
         let (source, target, kind) = (source.as_ref(), target.as_ref(), kind.as_ref());
         id_available(&self.ids, id)?;
-        if !self.vocabulary.arcs.iter().any(|a| a == kind) {
-            return Err(format!(
-                "Unknown {} arc class '{kind}'",
-                self.vocabulary.abbreviation
-            ));
+        if !schema::enumeration("arc", "class").contains(&kind) {
+            return Err(format!("Unknown arc class '{kind}' for arc '{id}'"));
         }
         let map = &mut self.document.maps[0];
         let index = |name: &str| {

@@ -10,6 +10,7 @@ const methods = {
 };
 const core = [
   ...Object.keys(enums).map(label => ({label, type: "enum"})),
+  ...["GLYPH_CLASSES", "ARC_CLASSES"].map(label => ({label, type: "constant"})),
   {label: "MapBuilder", type: "class", detail: "(id, language='PD')"},
   ...["read", "write", "get_by_id", "new_document", "map_language", "specifications",
     "validate", "validate_schema", "validate_schematron", "check", "upconvert",

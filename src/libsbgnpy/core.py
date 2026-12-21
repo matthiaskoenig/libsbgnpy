@@ -117,6 +117,19 @@ def specifications() -> Document:
     return _run("specifications")
 
 
+_catalogue = specifications()
+_languages = {MapLanguage(key): value for key, value in _catalogue["languages"].items()}
+GLYPH_CLASSES = {
+    lang: frozenset(map(GlyphClass, info["glyphs"]))
+    for lang, info in _languages.items()
+}
+"""Glyph classes by map language, including auxiliary units."""
+ARC_CLASSES = {
+    lang: frozenset(map(ArcClass, info["arcs"])) for lang, info in _languages.items()
+}
+"""Arc classes by map language."""
+
+
 def read_render(xml: str) -> Document:
     """Read a Render information extension."""
     return _run("read_render", xml=xml)
@@ -196,8 +209,9 @@ class _BuilderOperations:
 class MapBuilder(_BuilderOperations):
     """Build a map using center coordinates. Add endpoints before connecting them.
 
-    Edit the returned glyphs and arcs before calling build(). Each build validates
-    the current definitions in Rust and returns an independent document.
+    Edit the returned glyphs and arcs before calling build(). Each build returns
+    an independent document. Use GLYPH_CLASSES and ARC_CLASSES to select classes
+    for a MapLanguage. Run check(write(doc)) to report language mismatches.
     """
 
     def __init__(self, id: str, language: str | MapLanguage = "PD") -> None:

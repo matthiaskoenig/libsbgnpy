@@ -146,10 +146,11 @@ fn builder_errors_leave_state_unchanged() {
     let mut m = MapBuilder::new("map", "PD").unwrap();
     m.glyph("p.out", "macromolecule", "enzyme", 0., 0.).unwrap();
     assert!(m.process("p", 10., 10.).is_err());
-    assert!(m.glyph("p", "biological activity", "x", 0., 0.).is_err());
+    assert!(m.glyph("p", "consumption", "x", 0., 0.).is_err());
     assert!(m.glyph("p", "macromolecule", "x", f64::NAN, 0.).is_err());
     assert!(m.connect("missing", "p", "consumption").is_err());
     m.glyph("p", "macromolecule", "x", 100., 0.).unwrap();
+    assert!(m.connect("p.out", "p", "process").is_err());
     assert_eq!(m.build().maps[0].glyphs.len(), 2);
 }
 
