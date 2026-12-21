@@ -20,7 +20,7 @@ npm install libsbgn-wasm
 
 ## Python
 
-libsbgnpy 0.11.0 supports Python 3.12 through 3.15. For Python 3.11.5 or later in the 3.11 series, use [libsbgnpy 0.10.0](https://pypi.org/project/libsbgnpy/0.10.0/).
+libsbgnpy 0.11.1 supports Python 3.12 through 3.15. For Python 3.11.5 or later in the 3.11 series, use [libsbgnpy 0.10.0](https://pypi.org/project/libsbgnpy/0.10.0/).
 
 ### With uv
 

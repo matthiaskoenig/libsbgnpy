@@ -23,7 +23,7 @@
 
 ## Python
 
-libsbgnpy 0.11.0 supports Python 3.12 through 3.15. Install the latest release with `uv add libsbgnpy` or `pip install libsbgnpy`. The platform wheels include the Rust engine. Building from source requires Rust 1.90 or later with Cargo.
+libsbgnpy 0.11.1 supports Python 3.12 through 3.15. Install the latest release with `uv add libsbgnpy` or `pip install libsbgnpy`. The platform wheels include the Rust engine. Building from source requires Rust 1.90 or later with Cargo.
 
 ```python
 from libsbgnpy import ArcClass, GlyphClass, MapBuilder, MapLanguage, core
