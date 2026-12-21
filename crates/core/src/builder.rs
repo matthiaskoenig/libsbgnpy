@@ -31,6 +31,19 @@ pub struct MapBuilder {
     next_arc: usize,
 }
 
+/// Owned reference to a builder glyph. Keep it across calls to the builder.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GlyphRef {
+    /// ID used to connect this glyph and look it up in the built map.
+    pub id: String,
+}
+
+impl AsRef<str> for GlyphRef {
+    fn as_ref(&self) -> &str {
+        &self.id
+    }
+}
+
 /// Optional dimensions for a builder glyph. Omitted values depend on its class.
 #[derive(Clone, Copy, Default, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -58,7 +71,7 @@ fn id_available(ids: &HashSet<String>, id: &str) -> Result<(), String> {
 
 impl MapBuilder {
     /// Select the latest registered specification for PD, AF or ER.
-    pub fn new(id: &str, language: &str) -> Result<Self, String> {
+    pub fn new(id: &str, language: impl AsRef<str>) -> Result<Self, String> {
         let document = Document::new(id, language)?;
         let language = document.maps[0]
             .resolved_language()
@@ -79,16 +92,16 @@ impl MapBuilder {
     pub fn glyph(
         &mut self,
         id: &str,
-        kind: &str,
+        kind: impl AsRef<str>,
         label: &str,
         x: f64,
         y: f64,
-    ) -> Result<&mut Self, String> {
+    ) -> Result<GlyphRef, String> {
         self.place(id, kind, Some(label), [x, y], Size::default())
     }
 
     /// Add a horizontal PD process with input and output ports.
-    pub fn process(&mut self, id: &str, x: f64, y: f64) -> Result<&mut Self, String> {
+    pub fn process(&mut self, id: &str, x: f64, y: f64) -> Result<GlyphRef, String> {
         self.place(id, "process", None, [x, y], Size::default())
     }
 
@@ -96,11 +109,12 @@ impl MapBuilder {
     pub fn place(
         &mut self,
         id: &str,
-        kind: &str,
+        kind: impl AsRef<str>,
         label: Option<&str>,
         [x, y]: [f64; 2],
         size: Size,
-    ) -> Result<&mut Self, String> {
+    ) -> Result<GlyphRef, String> {
+        let kind = kind.as_ref();
         if !self.vocabulary.glyphs.iter().any(|g| g == kind) {
             return Err(format!(
                 "Unknown {} glyph class '{kind}'",
@@ -147,11 +161,16 @@ impl MapBuilder {
         self.ids.insert(id.into());
         self.glyphs.insert(id.into(), glyphs.len());
         glyphs.push(glyph);
-        Ok(self)
+        Ok(GlyphRef { id: id.into() })
     }
 
     /// Connect glyph IDs with a straight arc and an automatically assigned ID.
-    pub fn connect(&mut self, source: &str, target: &str, kind: &str) -> Result<&mut Self, String> {
+    pub fn connect(
+        &mut self,
+        source: impl AsRef<str>,
+        target: impl AsRef<str>,
+        kind: impl AsRef<str>,
+    ) -> Result<&Arc, String> {
         while self.ids.contains(&format!("arc{}", self.next_arc)) {
             self.next_arc += 1
         }
@@ -163,10 +182,11 @@ impl MapBuilder {
     pub fn connect_as(
         &mut self,
         id: &str,
-        source: &str,
-        target: &str,
-        kind: &str,
-    ) -> Result<&mut Self, String> {
+        source: impl AsRef<str>,
+        target: impl AsRef<str>,
+        kind: impl AsRef<str>,
+    ) -> Result<&Arc, String> {
+        let (source, target, kind) = (source.as_ref(), target.as_ref(), kind.as_ref());
         id_available(&self.ids, id)?;
         if !self.vocabulary.arcs.iter().any(|a| a == kind) {
             return Err(format!(
@@ -201,7 +221,7 @@ impl MapBuilder {
             ..Arc::default()
         });
         self.ids.insert(id.into());
-        Ok(self)
+        Ok(map.arcs.last().expect("just inserted"))
     }
 
     /// Return the owned document with no serialization or cloning.
@@ -280,19 +300,25 @@ pub(crate) fn build(id: &str, language: &str, steps: Vec<Step>) -> Result<Docume
                 x,
                 y,
                 size,
-            } => m.place(&id, &kind, label.as_deref(), [x, y], size)?,
+            } => {
+                m.place(&id, &kind, label.as_deref(), [x, y], size)?;
+            }
             Step::Connect {
                 id: Some(id),
                 source,
                 target,
                 kind,
-            } => m.connect_as(&id, &source, &target, &kind)?,
+            } => {
+                m.connect_as(&id, &source, &target, &kind)?;
+            }
             Step::Connect {
                 id: None,
                 source,
                 target,
                 kind,
-            } => m.connect(&source, &target, &kind)?,
+            } => {
+                m.connect(&source, &target, &kind)?;
+            }
         };
     }
     Ok(m.build())

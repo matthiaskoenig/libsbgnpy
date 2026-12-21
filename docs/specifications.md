@@ -16,11 +16,11 @@ SBGN is defined by two kinds of specifications: the **language specifications** 
 A map states which specification it follows with its `version`, the identifier of the specification. SBGN-ML 0.3 deprecated the `language` of a map in favour of the `version`, and requires one of the two. The version names the language as well, so `map_language` takes the language from the version, and from the deprecated `language` if a map has no version:
 
 ```python
-from libsbgnpy import LATEST, Map, MapLanguage, map_language
+from libsbgnpy import LATEST_MAP_VERSIONS, Map, MapLanguage, map_language
 
 map = Map(
     id="ethanol",
-    version=LATEST[MapLanguage.PROCESS_DESCRIPTION],
+    version=LATEST_MAP_VERSIONS[MapLanguage.PROCESS_DESCRIPTION],
     language=MapLanguage.PROCESS_DESCRIPTION,
 )
 print(map.version.value)
@@ -29,7 +29,7 @@ print(map_language(map))
 # MapLanguage.PROCESS_DESCRIPTION
 ```
 
-`LATEST` holds the version of the latest specification of every language, set in bold below. Set the `language` as well if a map is read by tools which only know SBGN-ML 0.2. `SPECIFICATIONS` maps every `MapVersion` to its `Specification`, i.e., its language, level, version, year and DOI. The `version` of a map is `http://identifiers.org/combine.specifications/` followed by the identifier of the specification:
+Use `LATEST_MAP_VERSIONS[language]` for the latest registered version of each language, shown in bold below. The previous name `LATEST` remains available for compatibility. Set the `language` as well if a map is read by tools which only know SBGN-ML 0.2. `SPECIFICATIONS` maps every `MapVersion` to its `Specification`, i.e., its language, level, version, year and DOI. The `version` of a map is `http://identifiers.org/combine.specifications/` followed by the identifier of the specification:
 
 <!-- specification:versions -->
 | specification | year | publication | identifier |

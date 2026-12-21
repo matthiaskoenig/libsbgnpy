@@ -22,20 +22,22 @@ exclude_docs = """
 
 nav = [
   { "Home" = "index.md" },
-  { "Map gallery" = "gallery.md" },
-  { "Browser scratchpad" = "pyodide.md" },
   { "Installation" = "installation.md" },
+  { "Browser scratchpad" = "pyodide.md" },
+  { "Map Gallery" = "gallery.md" },
   { "User guide" = [
-    { "Rust, Python and JavaScript" = "core.md" },
-    { "SBGN maps" = "maps.md" },
-    { "SBGN specifications" = "specifications.md" },
+    { "Create and edit maps" = "maps.md" },
     { "Reading and writing" = "io.md" },
+    { "Render" = "images.md" },
+    { "Validation" = [
+      { "Validate a map" = "validation.md" },
+      { "Schematron audit" = "schematron-triage.md" },
+    ] },
     { "Notes and extensions" = "extensions.md" },
     { "Render information" = "render.md" },
-    { "Validation" = "validation.md" },
-    { "Schematron audit" = "schematron-triage.md" },
-    { "Images" = "images.md" },
+    { "SBGN specifications" = "specifications.md" },
   ] },
+  { "Language Bindings" = "core.md" },
   { "API reference" = [
     { "Overview" = "api/index.md" },
     { "libsbgnpy" = [

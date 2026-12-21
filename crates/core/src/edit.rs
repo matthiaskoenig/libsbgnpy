@@ -1,9 +1,10 @@
 //! Construction and traversal without depending on XML element names.
-use crate::{Arc, BoundingBox, Document, Glyph, Label, Map, language_of, specifications};
+use crate::{Arc, BoundingBox, Document, Glyph, Label, Map, Port, language_of, specifications};
 
 impl Document {
     /// Start a single map using the most recent version of PD, ER or AF.
-    pub fn new(id: impl Into<String>, language: &str) -> Result<Self, String> {
+    pub fn new(id: impl Into<String>, language: impl AsRef<str>) -> Result<Self, String> {
+        let language = language.as_ref();
         let (_, vocabulary) = specifications()
             .languages
             .iter()
@@ -27,29 +28,6 @@ impl Map {
     /// Resolve the version first, falling back to the legacy language.
     pub fn resolved_language(&self) -> Option<&'static str> {
         language_of(self.version.as_deref(), self.language.as_deref())
-    }
-
-    /// Find a glyph by ID, including auxiliary glyphs on arcs and inside groups.
-    pub fn glyph_mut(&mut self, id: &str) -> Option<&mut Glyph> {
-        fn find<'a>(glyphs: &'a mut [Glyph], id: &str) -> Option<&'a mut Glyph> {
-            for glyph in glyphs {
-                if glyph.id == id {
-                    return Some(glyph);
-                }
-                if let Some(found) = find(&mut glyph.glyphs, id) {
-                    return Some(found);
-                }
-            }
-            None
-        }
-        let groups = self.arc_groups.iter_mut().flat_map(|group| {
-            std::iter::once(&mut group.glyphs)
-                .chain(group.arcs.iter_mut().map(|arc| &mut arc.glyphs))
-        });
-        std::iter::once(&mut self.glyphs)
-            .chain(self.arcs.iter_mut().map(|arc| &mut arc.glyphs))
-            .chain(groups)
-            .find_map(|glyphs| find(glyphs, id))
     }
 
     /// Iterate over directed arcs, including those in interaction groups.
@@ -87,5 +65,71 @@ impl BoundingBox {
             height,
             ..Self::default()
         }
+    }
+}
+
+// Keep mutable and shared lookups in the same traversal order.
+macro_rules! lookups {
+    ($map:ident, $glyph:ident, $arc:ident, $port:ident, $iter:ident $(, $mut:tt)?) => {
+        impl Document {
+            /// Look up a map by its XML ID.
+            pub fn $map(&$($mut)? self, id: &str) -> Option<&$($mut)? Map> {
+                self.maps.$iter().find(|map| map.id == id)
+            }
+        }
+
+        impl Map {
+            /// Find a glyph, including nested glyphs and those on arcs or in groups.
+            pub fn $glyph(&$($mut)? self, id: &str) -> Option<&$($mut)? Glyph> {
+                fn find<'a>(glyphs: &'a $($mut)? [Glyph], id: &str) -> Option<&'a $($mut)? Glyph> {
+                    for glyph in glyphs {
+                        if glyph.id == id {
+                            return Some(glyph);
+                        }
+                        if let Some(found) = find(&$($mut)? glyph.glyphs, id) {
+                            return Some(found);
+                        }
+                    }
+                    None
+                }
+                let groups = self.arc_groups.$iter().flat_map(|group| {
+                    std::iter::once(&$($mut)? group.glyphs)
+                        .chain(group.arcs.$iter().map(|arc| &$($mut)? arc.glyphs))
+                });
+                std::iter::once(&$($mut)? self.glyphs)
+                    .chain(self.arcs.$iter().map(|arc| &$($mut)? arc.glyphs))
+                    .chain(groups)
+                    .find_map(|glyphs| find(glyphs, id))
+            }
+
+            /// Look up an arc by ID, including arcs in interaction groups.
+            pub fn $arc(&$($mut)? self, id: &str) -> Option<&$($mut)? Arc> {
+                self.arcs.$iter().chain(self.arc_groups.$iter().flat_map(|g| g.arcs.$iter()))
+                    .find(|arc| arc.id == id)
+            }
+        }
+
+        impl Glyph {
+            /// Look up a port of this glyph by ID.
+            pub fn $port(&$($mut)? self, id: &str) -> Option<&$($mut)? Port> {
+                self.ports.$iter().find(|port| port.id == id)
+            }
+        }
+
+        impl Arc {
+            /// Look up a port of this arc by ID.
+            pub fn $port(&$($mut)? self, id: &str) -> Option<&$($mut)? Port> {
+                self.ports.$iter().find(|port| port.id == id)
+            }
+        }
+    };
+}
+
+lookups!(map, glyph, arc, port, iter);
+lookups!(map_mut, glyph_mut, arc_mut, port_mut, iter_mut, mut);
+
+impl AsRef<str> for Glyph {
+    fn as_ref(&self) -> &str {
+        &self.id
     }
 }

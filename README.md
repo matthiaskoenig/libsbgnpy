@@ -23,15 +23,16 @@
 
 ## Python
 
-The development branch supports Python 3.12 through 3.15. Install the latest release with `uv add libsbgnpy` or `pip install libsbgnpy`. The platform wheels include the Rust engine. Building from source requires Rust 1.90 or later with Cargo.
+libsbgnpy 0.11.0 supports Python 3.12 through 3.15. Install the latest release with `uv add libsbgnpy` or `pip install libsbgnpy`. The platform wheels include the Rust engine. Building from source requires Rust 1.90 or later with Cargo.
 
 ```python
-from libsbgnpy import core
+from libsbgnpy import ArcClass, GlyphClass, MapBuilder, MapLanguage, core
 
-m = core.MapBuilder("activity", "AF")
-m.glyph("a", "biological activity", "Signal", x=0, y=0)
-m.glyph("b", "biological activity", "Response", x=180, y=0)
-m.connect("a", "b", "positive influence")
+m = MapBuilder("activity", MapLanguage.ACTIVITY_FLOW)
+activity = GlyphClass.BIOLOGICAL_ACTIVITY
+signal = m.glyph("a", activity, "Signal", x=0, y=0)
+response = m.glyph("b", activity, "Response", x=180, y=0)
+m.connect(signal, response, ArcClass.POSITIVE_INFLUENCE)
 xml = core.write(m.build())
 assert not core.validate(xml)
 print(xml)
@@ -57,13 +58,13 @@ render_sbgn(doc, "activity.png", width=1200)
 Add the Rust crate with `cargo add libsbgn-core`. The [Rust API](https://docs.rs/libsbgn-core/) includes a map builder, a typed document model, XML I/O, schema checks and the libSBGN Schematron basic phase.
 
 ```rust
-use libsbgn_core::{MapBuilder, validate, write};
+use libsbgn_core::{ArcClass, GlyphClass, MapBuilder, validate, write};
 
 fn main() -> Result<(), String> {
     let mut m = MapBuilder::new("activity", "AF")?;
-    m.glyph("a", "biological activity", "Signal", 0., 0.)?;
-    m.glyph("b", "biological activity", "Response", 180., 0.)?;
-    m.connect("a", "b", "positive influence")?;
+    let a = m.glyph("a", GlyphClass::BiologicalActivity, "Signal", 0., 0.)?;
+    let b = m.glyph("b", GlyphClass::BiologicalActivity, "Response", 180., 0.)?;
+    m.connect(&a, &b, ArcClass::PositiveInfluence)?;
     let xml = write(&m.build())?;
     assert!(validate(&xml).is_empty());
     Ok(())
@@ -79,14 +80,14 @@ Install [libsbgn-wasm](https://www.npmjs.com/package/libsbgn-wasm) with `npm ins
 Save this ES module as `map.mjs` and run `node map.mjs`. The package includes the compiled engine and TypeScript declarations.
 
 ```js
-import {createLibSbgn} from "libsbgn-wasm";
+import {ArcClass, GlyphClass, createLibSbgn} from "libsbgn-wasm";
 
 const sbgn = await createLibSbgn();
-const doc = sbgn.mapBuilder("activity", "AF")
-  .glyph("a", "biological activity", {label: "Signal", x: 0, y: 0})
-  .glyph("b", "biological activity", {label: "Response", x: 180, y: 0})
-  .connect("a", "b", "positive influence")
-  .build();
+const m = sbgn.mapBuilder("activity", "AF");
+const a = m.glyph("a", GlyphClass.BIOLOGICAL_ACTIVITY, {label: "Signal", x: 0, y: 0});
+const b = m.glyph("b", GlyphClass.BIOLOGICAL_ACTIVITY, {label: "Response", x: 180, y: 0});
+m.connect(a, b, ArcClass.POSITIVE_INFLUENCE);
+const doc = m.build();
 console.log(sbgn.validate(sbgn.write(doc)));
 console.log(sbgn.renderSvg(doc));
 ```

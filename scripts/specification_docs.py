@@ -26,7 +26,7 @@ from libsbgnpy.specification import (
     DEPRECATED_GLYPH_CLASSES,
     GLYPH_CLASSES,
     LANGUAGE_ABBREVIATIONS,
-    LATEST,
+    LATEST_MAP_VERSIONS,
     SPECIFICATIONS,
 )
 
@@ -54,7 +54,11 @@ def versions_table() -> str:
         "| --- | --- | --- | --- |",
     ]
     for version, spec in SPECIFICATIONS.items():
-        name = f"**{spec.name}**" if LATEST[spec.language] == version else spec.name
+        name = (
+            f"**{spec.name}**"
+            if LATEST_MAP_VERSIONS[spec.language] == version
+            else spec.name
+        )
         year = str(spec.year) if spec.year else ""
         doi = f"[{spec.doi}](https://doi.org/{spec.doi})" if spec.doi else ""
         identifier = version.value.removeprefix(IDENTIFIER_PREFIX)

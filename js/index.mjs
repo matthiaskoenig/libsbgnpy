@@ -1,3 +1,19 @@
+export * from "./vocabulary.mjs";
+
+const collections = ["maps", "glyphs", "arcs", "ports", "arc_groups"];
+
+/** Return the original object so edits apply to the document. */
+export function getById(root, id) {
+  if (root.id === id) return root;
+  for (const key of collections) {
+    for (const child of root[key] ?? []) {
+      const match = getById(child, id);
+      if (match) return match;
+    }
+  }
+  return undefined;
+}
+
 export class SbgnError extends Error {
   constructor(message) {
     super(message);
@@ -73,26 +89,50 @@ export async function createLibSbgn(source = new URL("./runtime/libsbgn-core.was
 
   function mapBuilder(id, language = "PD") {
     const steps = [];
-    return {
+    function endpoint(value) {
+      if (typeof value === "string") return value;
+      if (value?.type !== "glyph") throw new TypeError("Expected a glyph or its ID");
+      if (Object.getPrototypeOf(value) !== builder) {
+        throw new SbgnError(`Glyph '${value.id}' belongs to another builder`);
+      }
+      return value.id;
+    }
+    function add(fields) {
+      // Inherit the builder operations so existing fluent calls still work.
+      const item = Object.assign(Object.create(builder), fields);
+      steps.push(item);
+      return item;
+    }
+    const builder = {
       glyph(id, kind, {label, x, y, width, height}) {
-        steps.push({type: "glyph", id, kind, label, x, y, size: {width, height}});
-        return this;
+        return add({type: "glyph", id, kind, label, x, y, width, height});
       },
       process(id, {x, y}) {
-        return this.glyph(id, "process", {x, y});
+        return builder.glyph(id, "process", {x, y});
       },
       connect(source, target, kind, id) {
-        steps.push({type: "connect", source, target, kind, id});
-        return this;
+        return add({type: "connect", source, target, kind, id});
+      },
+      getById(id) {
+        return steps.find(step => step.id === id);
       },
       build() {
-        return run({op: "build", id, language, steps});
+        const operations = steps.map(step => {
+          if (step.type === "glyph") {
+            const {width, height, ...glyph} = step;
+            return {...glyph, size: {width, height}};
+          }
+          return {...step, source: endpoint(step.source), target: endpoint(step.target)};
+        });
+        return run({op: "build", id, language, steps: operations});
       },
     };
+    return builder;
   }
 
   return Object.freeze({
     mapBuilder,
+    getById,
     request,
     renderBytes,
     renderSvg: (document, options = {}) => decoder.decode(renderBytes(encode({document, options, format: "svg"}))),

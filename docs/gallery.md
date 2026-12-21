@@ -3,7 +3,7 @@ hide:
   - toc
 ---
 
-# Map gallery
+# Map Gallery
 
 Explore all three SBGN languages. Select a map to enlarge it, download the image or edit the original SBGN-ML in the [scratchpad](pyodide.md).
 

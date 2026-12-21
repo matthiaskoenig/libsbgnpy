@@ -11,6 +11,12 @@ Choose **Activity flow** and change `Signal` to `Stimulus`. With **Live** enable
 
 <div><sbgn-scratchpad></sbgn-scratchpad></div>
 
+## Code completion
+
+Type `m.` after creating a map builder, or type `GlyphClass.` or `ArcClass.` to see the available values. Press **Ctrl+Space** to open suggestions, use the arrow keys to select one and press **Enter** or **Tab** to insert it. **Escape** closes the list.
+
+Try **Edit a label** to find a glyph by ID. To edit an uploaded file, select a glyph in **Preview**, copy its ID and use `core.get_by_id(doc, "your_id")`.
+
 ## Inspect a map
 
 The preview shows the first map by default. Pass `map_id` to a render call to display another map. Select a glyph or arc in **Preview** to see its identifier, class and label. Drag the map to pan. Use **+** and **−** to zoom, or hold Ctrl or Command while scrolling over the map. **Fit** restores the full map. With the preview focused, use the arrow keys to pan and Home to fit.
@@ -28,6 +34,8 @@ Use the download buttons to keep a copy on your computer.
 You can also render directly from Python. In **Activity flow**, append these lines and open **Console** to check the output sizes.
 
 ```python
+from libsbgnpy import core
+
 svg = core.render_svg(doc, theme="publication")
 png = core.render_png(doc, scale=2)
 print(len(svg), "SVG characters,", len(png), "PNG bytes")

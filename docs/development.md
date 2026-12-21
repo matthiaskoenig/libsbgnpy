@@ -96,7 +96,7 @@ Run `uv run python scripts/render_gallery.py` after rebuilding the Python extens
 Open `dist/render-gallery/index.html` to compare all 61 maps against available local
 reference images. Review changes to glyph outlines, arc endings and label positions.
 Pass `--update-fixtures` to regenerate the reaction illustration on the
-[images page](images.md) and its PNG regression baseline.
+[rendering guide](images.md) and its PNG regression baseline.
 
 The renderer is an independent MIT implementation. The font has a separate
 [permissive license](https://dejavu-fonts.github.io/License.html).
@@ -226,7 +226,7 @@ The `documentation` workflow runs both steps, so the files are regenerated with 
 uv run python scripts/generate_bindings.py
 ```
 
-`tests/test_bindings.py` checks that the committed modules are up to date with the schemas and the installed xsdata. The fixes are described in `src/libsbgnpy/schema/README.md`.
+`tests/test_bindings.py` checks that the committed modules are up to date with the schemas and the installed xsdata. The same script generates the Rust and JavaScript vocabulary files from the schema. The fixes are described in `src/libsbgnpy/schema/README.md`.
 
 ## Work in progress
 
@@ -239,7 +239,7 @@ uv run python scripts/generate_bindings.py
 The `libsbgn-core` and `libsbgn-render` crates use the workspace version in `Cargo.toml`.
 Prepare the version, lockfile and `release-notes/<crate>-X.Y.Z.md` for each crate
 being released in a pull request against `develop`. Run `cargo test --locked --workspace`
-and `cargo publish --dry-run --locked -p <crate>`. The renderer needs a compatible
+and `cargo package --locked -p libsbgn-core -p libsbgn-render` to verify both archives together. Run `cargo publish --dry-run --locked -p <crate>` before each upload. The renderer needs a compatible
 core on crates.io. Publish the core first when updating both.
 
 After the checks pass and the pull request merges, check out the merged commit on

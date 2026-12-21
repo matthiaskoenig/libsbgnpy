@@ -5,10 +5,9 @@
 
 Create a pathway, edit an existing map or check an SBGN-ML file. [libsbgn-core](core.md) provides the Rust API and powers Python and JavaScript. It supports Process Description, Activity Flow and Entity Relationship.
 
-[Create a map](core.md){ .md-button .md-button--primary }
+[Create a map](maps.md){ .md-button .md-button--primary }
 [Install packages](installation.md){ .md-button }
 [Read a file](io.md){ .md-button }
-[Browse the map gallery](gallery.md){ .md-button }
 
 ## Try libsbgnpy
 
@@ -18,25 +17,25 @@ Change `Signal` to a new label and inspect the preview. Choose **Local rendering
   <noscript>Enable JavaScript to run the examples in your browser.</noscript>
 </sbgn-scratchpad>
 
-[Scratchpad guide](pyodide.md) · [Validation](validation.md) · [Schematron audit](schematron-triage.md)
+[Scratchpad guide](pyodide.md) · [Validation](validation.md) · [Render](images.md)
 
-## Quickstart
+## Create your first map
 
-[Install libsbgnpy](installation.md) or run this example in the scratchpad. The builder chooses a specification, places each glyph around its center and calculates arc endpoints.
+Run this example in the scratchpad above or [install libsbgnpy](installation.md). Change the label or move a glyph, then call `build()` again to update the map.
 
 ```python
-from libsbgnpy import core
+from libsbgnpy import ArcClass, GlyphClass
+from libsbgnpy import MapBuilder, MapLanguage
 
-m = core.MapBuilder("activity", "AF")
-m.glyph("a", "biological activity", "Signal", x=0, y=0)
-m.glyph("b", "biological activity", "Response", x=180, y=0)
-m.connect("a", "b", "positive influence")
+m = MapBuilder("activity", MapLanguage.ACTIVITY_FLOW)
+activity = GlyphClass.BIOLOGICAL_ACTIVITY
+signal = m.glyph("a", activity, "Signal", x=0, y=0)
+response = m.glyph("b", activity, "Response", x=180, y=0)
+m.connect(signal, response, ArcClass.POSITIVE_INFLUENCE)
 doc = m.build()
-xml = core.write(doc)
-print(core.validate(xml))
 ```
 
-[Use Rust or JavaScript](core.md#rust) · [Work with Python dataclasses](maps.md)
+[Edit a map by ID](maps.md#find-and-edit-elements) · [Examples in Python, Rust and JavaScript](core.md) · [Browse the gallery](gallery.md)
 
 ## Background
 
@@ -48,16 +47,12 @@ A pathway drawn by hand is a picture: a human sees what it means, a machine sees
 
 **SBGN-ML** is the exchange format of such a map ([van Iersel et al. 2012](https://doi.org/10.1186/1471-2105-13-S6-S12)): an XML document which stores the glyphs, the arcs between them, and the coordinates they are drawn at, so a map travels between the tools that draw it. `libsbgnpy` reads, writes and validates these documents, following SBGN-ML 0.3 ([Bergmann et al. 2020](https://doi.org/10.1515/jib-2020-0016)) and the latest language specifications, see [SBGN specifications](specifications.md).
 
-## Features
+## What to try next
 
-- [Rust, Python and JavaScript](core.md) covers the shared document model and structured diagnostics.
-- **[SBGN specifications](specifications.md)** - the versions of the language specifications, up to PD Level 1 Version 2.1, and the glyphs and arcs of every language.
-- **[SBGN maps](maps.md)** - the complete SBGN-ML schema as python classes, generated with [xsdata](https://github.com/tefra/xsdata): maps, glyphs, arcs, ports and bounding boxes, with the classes of the three languages as enums.
-- **[Reading and writing](io.md)** - read and write SBGN-ML documents from files or strings; SBGN-ML 0.1 and 0.2 documents are upconverted while reading.
-- **[Notes and extensions](extensions.md)** - the arbitrary XML which SBGN elements carry, written and read back as XML.
-- **[Render information](render.md)** - colors, gradients and styles of a map, stored as an extension.
-- **[Validation](validation.md)** - validation of a document against the SBGN XSD schema, the rules of the SBGN specifications which the schema lacks and the schematron rules of the SBGN languages.
-- **[Images](images.md)** - draw a map locally as SVG or PNG and customize colors and resolution.
+- [Read an SBGN-ML file](io.md) and [edit a glyph by ID](maps.md#find-and-edit-elements).
+- [Validate your map](validation.md) and check which [glyphs and arcs](specifications.md) the language allows.
+- [Render SVG or PNG](images.md) and customize [colors and styles](render.md).
+- [Add notes or extensions](extensions.md) to preserve extra information in the XML.
 
 ## For agents
 

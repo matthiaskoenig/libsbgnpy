@@ -18,11 +18,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 
+from libsbgnpy._lookup import Children, IdLookup
+
 __NAMESPACE__ = "http://sbgn.org/libsbgn/0.3"
 
 
 @dataclass(kw_only=True)
-class Sbgnbase:
+class Sbgnbase(IdLookup):
     """
     The SBGNBase type is the base type of all main components in SBGN.
 
@@ -491,14 +493,14 @@ class Glyph(Sbgnbase):
             "type": "Element",
         }
     )
-    glyph: list[Glyph] = field(
-        default_factory=list,
+    glyph: Children[Glyph] = field(
+        default_factory=Children,
         metadata={
             "type": "Element",
         },
     )
-    port: list[Port] = field(
-        default_factory=list,
+    port: Children[Port] = field(
+        default_factory=Children,
         metadata={
             "type": "Element",
         },
@@ -661,14 +663,14 @@ class Arc(Sbgnbase):
         name = "arc"
         namespace = "http://sbgn.org/libsbgn/0.3"
 
-    glyph: list[Glyph] = field(
-        default_factory=list,
+    glyph: Children[Glyph] = field(
+        default_factory=Children,
         metadata={
             "type": "Element",
         },
     )
-    port: list[Port] = field(
-        default_factory=list,
+    port: Children[Port] = field(
+        default_factory=Children,
         metadata={
             "type": "Element",
         },
@@ -785,14 +787,14 @@ class Arcgroup(Sbgnbase):
         name = "arcgroup"
         namespace = "http://sbgn.org/libsbgn/0.3"
 
-    glyph: list[Glyph] = field(
-        default_factory=list,
+    glyph: Children[Glyph] = field(
+        default_factory=Children,
         metadata={
             "type": "Element",
         },
     )
-    arc: list[Arc] = field(
-        default_factory=list,
+    arc: Children[Arc] = field(
+        default_factory=Children,
         metadata={
             "type": "Element",
         },
@@ -846,14 +848,14 @@ class Map(Sbgnbase):
             "type": "Element",
         },
     )
-    glyph: list[Glyph] = field(
-        default_factory=list,
+    glyph: Children[Glyph] = field(
+        default_factory=Children,
         metadata={
             "type": "Element",
         },
     )
-    arc: list[Arc] = field(
-        default_factory=list,
+    arc: Children[Arc] = field(
+        default_factory=Children,
         metadata={
             "type": "Element",
         },
@@ -895,8 +897,8 @@ class Sbgn(Sbgnbase):
         name = "sbgn"
         namespace = "http://sbgn.org/libsbgn/0.3"
 
-    map: list[Map] = field(
-        default_factory=list,
+    map: Children[Map] = field(
+        default_factory=Children,
         metadata={
             "type": "Element",
             "min_occurs": 1,

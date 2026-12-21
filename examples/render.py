@@ -12,7 +12,7 @@ python examples/render.py
 from pathlib import Path
 
 from libsbgnpy import (
-    LATEST,
+    LATEST_MAP_VERSIONS,
     Bbox,
     ColorDefinition,
     G,
@@ -48,7 +48,7 @@ def write_render(f: Path) -> Sbgn:
     """
     map = Map(
         id="render",
-        version=LATEST[MapLanguage.PROCESS_DESCRIPTION],
+        version=LATEST_MAP_VERSIONS[MapLanguage.PROCESS_DESCRIPTION],
         language=MapLanguage.PROCESS_DESCRIPTION,
     )
     sbgn = Sbgn(map=[map])

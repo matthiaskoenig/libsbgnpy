@@ -25,10 +25,12 @@ for (const name of ["pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm",
                     "pyodide-lock.json", "python_stdlib.zip"]) {
   copyFileSync(resolve(root, "js/node_modules/pyodide", name), resolve(docs, name));
 }
-for (const name of ["core.py", "image.py", "rendering.py"]) {
+for (const name of ["_lookup.py", "sbgn.py", "core.py", "image.py", "rendering.py"]) {
   copyFileSync(resolve(root, "src/libsbgnpy", name), resolve(docs, name));
 }
-copyFileSync(resolve(root, "js/index.mjs"), resolve(docs, "index.mjs"));
+for (const name of ["index.mjs", "vocabulary.mjs"]) {
+  copyFileSync(resolve(root, "js", name), resolve(docs, name));
+}
 copyFileSync(wasm, resolve(docs, "runtime/libsbgn-core.wasm"));
 copyFileSync(resolve(root, "LICENSE"), resolve(docs, "runtime/LICENSE"));
 await import("./bundle.mjs");

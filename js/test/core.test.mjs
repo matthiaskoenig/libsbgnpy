@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {createLibSbgn, SbgnError} from "libsbgn-wasm";
+import {ArcClass, createLibSbgn, getById, GlyphClass, MapLanguage, SbgnError} from "libsbgn-wasm";
 
 const sbgn = await createLibSbgn();
 const model = {maps: [{id: "m", language: "process description", glyphs: [{
@@ -75,4 +75,28 @@ test("render bytes survive WASM reuse, preserve geometry and reject unsafe style
   assert.equal(new DataView(bytes.buffer).getUint32(16), 312);
   assert.deepEqual([...bytes.slice(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
   assert.match(sbgn.renderSvg(model), /<svg/);
+});
+
+test("connect objects or IDs and edit by ID before and after building", () => {
+  const m = sbgn.mapBuilder("m", MapLanguage.PROCESS_DESCRIPTION);
+  const a = m.glyph("a", GlyphClass.SIMPLE_CHEMICAL, {label: "A", x: 0, y: 0});
+  const p = m.process("p", {x: 150, y: 0});
+  const b = m.glyph("b", GlyphClass.SIMPLE_CHEMICAL, {label: "B", x: 300, y: 0});
+  const arc = m.connect(a, p, ArcClass.CONSUMPTION, "in");
+  m.connect("p", b, ArcClass.PRODUCTION);
+  assert.equal(arc.source, a);
+  assert.equal(m.getById("in"), arc);
+  const first = m.build();
+  a.id = "sugar";
+  a.label = "Sugar";
+  const doc = sbgn.read(sbgn.write(m.build()));
+  assert.equal(getById(first, "a").label.text, "A");
+  assert.equal(sbgn.getById(doc, "in").source, "sugar");
+  assert.equal(getById(doc, "p.in").id, "p.in");
+  assert.equal(getById(doc, "sugar"), doc.maps[0].glyphs[0]);
+  getById(doc, "sugar").label.text = "Glucose";
+  assert.match(sbgn.write(doc), /Glucose/);
+  assert.equal(getById(doc, "missing"), undefined);
+  const other = sbgn.mapBuilder("other").process("p", {x: 0, y: 0});
+  assert.throws(() => m.connect(a, other, "consumption").build(), /another builder/);
 });

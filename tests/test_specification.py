@@ -25,7 +25,7 @@ from libsbgnpy import (
 from libsbgnpy.specification import (
     ARC_CLASSES,
     GLYPH_CLASSES,
-    LATEST,
+    LATEST_MAP_VERSIONS,
     SPECIFICATIONS,
     language_of,
     map_specification,
@@ -66,7 +66,9 @@ def test_every_version_has_a_specification() -> None:
 
 def test_latest() -> None:
     """The latest specifications are PD L1V2.1, ER L1V2.0 and AF L1V1.2."""
-    names = {language: SPECIFICATIONS[v].name for language, v in LATEST.items()}
+    names = {
+        language: SPECIFICATIONS[v].name for language, v in LATEST_MAP_VERSIONS.items()
+    }
     assert names == {
         MapLanguage.PROCESS_DESCRIPTION: "PD L1V2.1",
         MapLanguage.ENTITY_RELATIONSHIP: "ER L1V2.0",
@@ -226,3 +228,10 @@ def test_validate_unreadable(tmp_path: Path) -> None:
     f_sbgn = tmp_path / "map.sbgn"
     f_sbgn.write_text("this is not xml", encoding="utf-8")
     assert len(validate(f_sbgn)) == 1
+
+
+def test_latest_alias() -> None:
+    """Existing imports keep the same map version mapping."""
+    import libsbgnpy
+
+    assert libsbgnpy.LATEST is libsbgnpy.LATEST_MAP_VERSIONS

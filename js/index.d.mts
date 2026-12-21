@@ -1,3 +1,9 @@
+import type {ArcClass, GlyphClass, MapLanguage} from "./vocabulary.mjs";
+export * from "./vocabulary.mjs";
+
+type MapObject = SbgnMap | Glyph | Arc | Port;
+export function getById(root: Document | MapObject | ArcGroup, id: string): MapObject | undefined;
+
 export class SbgnError extends Error {}
 
 export interface Issue {
@@ -95,12 +101,35 @@ export interface Catalogue {
   }>;
 }
 
+type Language = MapLanguage | "PD" | "AF" | "ER" | (string & {});
+
+export interface BuilderGlyph extends MapBuilder {
+  readonly type: "glyph";
+  id: string;
+  kind: GlyphClass | (string & {});
+  label?: string;
+  x: number;
+  y: number;
+  width?: number;
+  height?: number;
+}
+
+export interface BuilderArc extends MapBuilder {
+  readonly type: "connect";
+  id?: string;
+  kind: ArcClass | (string & {});
+  source: string | BuilderGlyph;
+  target: string | BuilderGlyph;
+}
+
 export interface MapBuilder {
-  glyph(id: string, kind: string, options: {
+  glyph(id: string, kind: GlyphClass | (string & {}), options: {
     x: number; y: number; label?: string; width?: number; height?: number;
-  }): this;
-  process(id: string, center: {x: number; y: number}): this;
-  connect(source: string, target: string, kind: string, id?: string): this;
+  }): BuilderGlyph;
+  process(id: string, center: {x: number; y: number}): BuilderGlyph;
+  connect(source: string | BuilderGlyph, target: string | BuilderGlyph,
+          kind: ArcClass | (string & {}), id?: string): BuilderArc;
+  getById(id: string): BuilderGlyph | BuilderArc | undefined;
   build(): Document;
 }
 
@@ -134,10 +163,11 @@ export interface LibSbgn {
   renderSvg(document: Document, options?: RenderOptions): string;
   renderPng(document: Document, options?: RenderOptions): Uint8Array;
   renderBytes(json: string): Uint8Array;
-  mapBuilder(id: string, language?: string): MapBuilder;
+  getById: typeof getById;
+  mapBuilder(id: string, language?: Language): MapBuilder;
   request(json: string): string;
   run(request: {op: string; xml?: string; document?: object}): unknown;
-  newDocument(id: string, language: string): Document;
+  newDocument(id: string, language: Language): Document;
   mapLanguage(map: SbgnMap): string | null;
   renderFromExtension(extensions: string[]): RenderInformation | null;
   read(xml: string): Document;

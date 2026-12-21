@@ -1,6 +1,6 @@
-# Draw a map locally
+# Render
 
-[libsbgnpy](installation.md) 0.10.0 includes `libsbgn-render`.
+[libsbgnpy](installation.md) includes `libsbgn-render`.
 It draws Process Description, Activity Flow and Entity Relationship maps in Rust.
 SVG and PNG export work offline. The renderer uses the coordinates in the document.
 Browse the [map gallery](gallery.md) or try the [interactive preview](pyodide.md) to pan, zoom and inspect individual elements.

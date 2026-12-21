@@ -20,7 +20,17 @@ for arc in map.arc:
     print(arc.id, arc.class_value, arc.source, "->", arc.target)
 ```
 
-Reading does not validate the document against the schema, it only parses it. To check that a document follows the schema see [Validation](validation.md).
+To edit a specific glyph in this example, use its ID. The lookup returns the same object as positional indexing.
+
+```python
+from libsbgnpy import Label, write_sbgn_to_string
+
+ethanol = sbgn.map["adh_map"].glyph["glyph1"]
+ethanol.label = Label(text="Ethanol")
+xml = write_sbgn_to_string(sbgn)
+```
+
+To check the resulting document, see [Validation](validation.md).
 
 A file which is no well formed XML, or whose root is no SBGN-ML `sbgn` element, raises an `xsdata.exceptions.ParserError`, and the path of the file is logged:
 

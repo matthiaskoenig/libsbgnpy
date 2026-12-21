@@ -153,6 +153,28 @@ assert Path("map.png").read_bytes()[1:4] == b"PNG"`);
   await examples.selectOption("Edit a label");
   await finished(/Sorbitol/);
   await pad.locator("[data-live]").uncheck();
+  // Exercise actual keyboard completion while live execution is off.
+  const suggestions = pad.locator(".cm-tooltip-autocomplete");
+  await editor.fill("from libsbgnpy import ArcClass");
+  await editor.press("Control+End");
+  await editor.press("Enter");
+  await editor.pressSequentially("ArcClass.");
+  await suggestions.getByRole("option", {name: "CONSUMPTION"}).waitFor({timeout: 5000});
+  await editor.press("Escape");
+  for (const [prefix, expected] of [
+    ["from libsbgnpy import GlyphClass\nGlyphClass.SIMPLE_CHEM", "SIMPLE_CHEMICAL"],
+    ['m = core.MapBuilder("reaction")\nm.con', "connect"],
+    ['m.glyph("substrate", "simple chemical", x=0, y=0)\nm.connect("sub', "substrate"],
+    ["core.get_by", "get_by_id"],
+    ["from libsbgnpy import MapBui", "MapBuilder"],
+  ]) {
+    await editor.fill(prefix);
+    await editor.press("Control+End");
+    await editor.press("Control+Space");
+    await suggestions.getByRole("option", {name: new RegExp(expected)}).first().waitFor({timeout: 5000});
+    await editor.press("Tab");
+    assert.ok((await editor.innerText()).endsWith(expected), await editor.innerText());
+  }
   await editor.fill("raise ValueError('bad input')");
   assert.ok(await save.isDisabled());
   assert.ok(await preview.locator("[data-png]").isDisabled());
