@@ -6,7 +6,7 @@ async function start() {
   const [py, core, ...modules] = await Promise.all([
     loadPyodide({indexURL: base.href}),
     createLibSbgn(),
-    ...["core.py", "image.py", "rendering.py"].map(async name => {
+    ...["_lookup.py", "sbgn.py", "core.py", "image.py", "rendering.py"].map(async name => {
       const source = await fetch(new URL(name, base));
       if (!source.ok) throw new Error(`Cannot load ${name} (HTTP ${source.status})`);
       return [name, await source.text()];

@@ -1,17 +1,70 @@
-# SBGN maps
+# Create and edit maps
 
-The classes of `libsbgnpy.sbgn` are the python bindings of the SBGN-ML schema, generated with [xsdata](https://github.com/tefra/xsdata). They mirror the schema, so the [SBGN specifications](specifications.md) are the reference for what an element means; this page describes how the classes are used.
+Start with `MapBuilder` to place glyphs and draw connecting arcs. Try this example in the [browser scratchpad](pyodide.md) or with [libsbgnpy 0.11.0 or later](installation.md). For an existing file, skip to [finding elements by ID](#find-and-edit-elements).
 
-## The document
+## Build a reaction
+
+```python
+from libsbgnpy import ArcClass, GlyphClass, MapBuilder, core
+
+m = MapBuilder("reaction")
+chemical = GlyphClass.SIMPLE_CHEMICAL
+substrate = m.glyph("s", chemical, "Glucose", x=40, y=50)
+process = m.process("p", x=160, y=50)
+product = m.glyph("b", chemical, "Product", x=280, y=50)
+
+m.connect(substrate, process, ArcClass.CONSUMPTION)
+output = m.connect(process, "b", ArcClass.PRODUCTION, id="out")
+product.label = "Fructose"
+doc = m.build()
+print(core.validate(core.write(doc)))
+```
+
+An empty list means the checks found no problems. To try a change, set `product.x = 320` and call `m.build()` again. The builder recomputes the arc endpoints and leaves previous documents unchanged.
+
+- **Choose a language.** The default is Process Description. For Activity Flow or Entity Relationship, pass `MapLanguage.ACTIVITY_FLOW` or `MapLanguage.ENTITY_RELATIONSHIP` as the second argument. The builder selects the latest registered version.
+- **Place glyphs.** Coordinates mark the center. Set `width` and `height` to override the class defaults. A horizontal process has input and output ports. Place substrates on the left and products on the right.
+- **Connect endpoints.** Use returned glyphs, IDs or a mix. Create both endpoints first. An object connection follows changes to the glyph ID before building. A string refers to that exact ID.
+- **Edit before building.** Keep the returned object or use `m["b"]` or `m[2]` to retrieve it. Give an arc an explicit ID to look it up before building. Rust assigns omitted arc IDs during the build.
+
+## Find and edit elements
+
+The document contains maps, glyphs, arcs and ports in their original order. Use a string ID to select a direct child or an integer to select by position. Both forms return the same object.
+
+```python
+reaction = doc["maps"]["reaction"]
+assert reaction is doc["maps"][0]
+reaction["glyphs"]["s"]["label"]["text"] = "D-glucose"
+print(reaction["arcs"]["out"]["target"])
+print(reaction["glyphs"]["p"]["ports"]["p.in"])
+```
+
+If you do not know the parent, search the whole document or a single map. The search includes nested glyphs, arc groups and ports. It returns `None` if no element matches. Direct indexing by an unknown ID raises `KeyError`.
+
+```python
+glyph = core.get_by_id(doc, "b")
+if glyph is not None:
+    glyph["label"] = {"text": "D-fructose"}
+xml = core.write(doc)
+print(core.validate(xml))
+```
+
+Edits to a built document change that document only. Use the builder to move or rename connected objects before building. If you change IDs in a finished document, update references and validate it before saving. See [Render](images.md) for image export.
+
+## Python dataclasses
+
+For explicit bounding boxes, curved arcs, annotations and extensions, you can also use the schema classes below. The file readers return these classes. Use `sbgn.map["adh_map"].glyph["glyph1"]` for direct access or `sbgn.get_by_id("glyph1")` to search the tree. See [Reading and writing](io.md) for a file example.
+
+### The document
 
 An SBGN-ML document is an `Sbgn` object holding one or more `Map` objects. A map declares the specification it follows, an optional bounding box, and holds the glyphs and arcs it is drawn from:
 
 ```python
-from libsbgnpy import LATEST, Bbox, Map, MapLanguage, Sbgn
+from libsbgnpy import LATEST_MAP_VERSIONS, Bbox, Map, MapLanguage, Sbgn
 
 map = Map(
-    id="ethanol",
-    version=LATEST[MapLanguage.PROCESS_DESCRIPTION],
+    id="ethanol_map",
+    version=LATEST_MAP_VERSIONS[MapLanguage.PROCESS_DESCRIPTION],
     language=MapLanguage.PROCESS_DESCRIPTION,
     bbox=Bbox(x=0, y=0, w=363, h=253),
 )
@@ -26,11 +79,11 @@ The language of the map decides which vocabulary of glyphs and arcs applies:
 | `MapLanguage.ENTITY_RELATIONSHIP` | which entity influences which other entity |
 | `MapLanguage.ACTIVITY_FLOW` | the flow of activity between the entities |
 
-The `version` is the identifier of the specification, e.g., PD Level 1 Version 2.1, and names the language as well; `LATEST` holds the version of the latest specification of every language. SBGN-ML 0.3 deprecated the `language` in favour of the `version` and requires one of them; setting both keeps the map readable for tools which only know the `language`. `map_language` returns the language of a map from either attribute, see [SBGN specifications](specifications.md#the-version-of-a-map).
+Use `LATEST_MAP_VERSIONS` to choose a version by language. SBGN-ML 0.3 prefers `version` and also accepts the older `language` attribute. Set both for tools that only understand `language`. [Resolve the language](specifications.md#the-version-of-a-map) with `map_language`.
 
-All classes are keyword only, i.e., `Map(id="ethanol")` works and `Map("ethanol")` does not. Every list attribute (`map`, `glyph`, `arc`, `port`) defaults to an empty list, so it can be extended after the object was created.
+Use keyword arguments such as `Map(id="ethanol_map")`. Each collection starts empty. Add elements with `append` or pass a list to the constructor.
 
-## Glyphs
+### Glyphs
 
 A `Glyph` is a node of the map. It carries its class, an id which the arcs refer to, an optional `Label` and the `Bbox` it is drawn in:
 
@@ -83,7 +136,7 @@ Glyph(
 )
 ```
 
-## Ports and arcs
+### Ports and arcs
 
 An `Arc` connects a source with a target, both given as the id of a glyph or of a port. Its class states what the connection means, and `Arc.Start` and `Arc.End` are the points it is drawn between:
 
@@ -121,7 +174,7 @@ Glyph(
 
 `ArcClass` covers the arcs of the three languages, e.g., `CONSUMPTION` and `PRODUCTION` for the substrates and products of a process, `CATALYSIS`, `INHIBITION`, `STIMULATION` and `MODULATION` for the influences on it, and `LOGIC_ARC` for the input of a logical operator.
 
-## Labels
+### Labels
 
 A `Label` is the text drawn on a glyph. The text is unicode, so greek letters, primes and the characters which have to be escaped in XML are written as they are:
 
@@ -136,7 +189,7 @@ Glyph(
 
 The serializer escapes what has to be escaped, see [Reading and writing](io.md), and the round trip returns the text unchanged. Line breaks in a label are allowed, they are drawn as line breaks.
 
-## Notes and extensions
+### Notes and extensions
 
 Every element of a map, from the document down to a single port, inherits from `Sbgnbase` and can therefore carry `notes` with a human readable description and an `extension` with additional machine readable content, see [Notes and extensions](extensions.md).
 

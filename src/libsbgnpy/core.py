@@ -4,19 +4,48 @@ Build a document with ordinary dicts and lists, or read one from XML.
 Use "kind" for the SBGN class and plural names for collections.
 """
 
+from __future__ import annotations
+
 import json
+from dataclasses import dataclass, field
+from enum import Enum
 from typing import Any
 
+from libsbgnpy._lookup import IdList, find_by_id
 from libsbgnpy._native import render as _render
 from libsbgnpy._native import request
+from libsbgnpy.sbgn import ArcClass, GlyphClass, MapLanguage
 
 Document = dict[str, Any]
 Finding = dict[str, Any]
 
 
+def _encode(value: Any) -> Any:
+    """Use the XML value of schema enums in requests and render options."""
+    if isinstance(value, Enum):
+        return value.value
+    raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
+
+
+def _children(obj: Document) -> Document:
+    """Keep ordered document collections directly addressable by ID."""
+    for name in ("maps", "glyphs", "arcs", "ports"):
+        if name in obj:
+            obj[name] = IdList(obj[name])
+    return obj
+
+
+def get_by_id(root: Document, identifier: str) -> Document | None:
+    """Find a map, glyph, arc or port anywhere under root, or return None.
+
+    The result is the original dictionary. Changes affect the document directly.
+    """
+    return find_by_id(root, identifier)
+
+
 def _image(document: Document, fmt: str, options: dict[str, Any]) -> bytes:
     payload = {"document": document, "format": fmt, "options": options}
-    return bytes(_render(json.dumps(payload, allow_nan=False)))
+    return bytes(_render(json.dumps(payload, allow_nan=False, default=_encode)))
 
 
 def render_svg(document: Document, **options: Any) -> str:
@@ -31,13 +60,15 @@ def render_png(document: Document, **options: Any) -> bytes:
 
 def _run(op: str, **kwargs: Any) -> Any:
     """Call the same JSON interface on CPython and Pyodide."""
-    response = json.loads(request(json.dumps({"op": op, **kwargs}, allow_nan=False)))
+    payload = json.dumps({"op": op, **kwargs}, allow_nan=False, default=_encode)
+    hook = _children if op in {"build", "new_document", "read"} else None
+    response = json.loads(request(payload), object_hook=hook)
     if not response["ok"]:
         raise ValueError(response["error"])
     return response["result"]
 
 
-def new_document(id: str, language: str) -> Document:
+def new_document(id: str, language: str | MapLanguage) -> Document:
     """Start a map at the latest specification for PD, ER or AF."""
     return _run("new_document", id=id, language=language)
 
@@ -111,63 +142,138 @@ def check(xml: str) -> list[Finding]:
     return _run("check", xml=xml)
 
 
-class MapBuilder:
-    """Collect a single map and construct it in Rust with one call to build().
+class _BuilderOperations:
+    """Allow chaining from the builder or from the last object created."""
 
-    Coordinates are centers. Add both endpoints before connecting them.
-    Each build returns a fresh document. Errors are raised at build time.
-    """
-
-    def __init__(self, id: str, language: str = "PD") -> None:
-        """Start a PD, ER or AF map at its latest specification."""
-        self.id = id
-        self.language = language
-        self._steps: list[dict[str, Any]] = []
+    @property
+    def _builder(self) -> MapBuilder:
+        raise NotImplementedError
 
     def glyph(
         self,
         id: str,
-        kind: str,
+        kind: str | GlyphClass,
         label: str | None = None,
         *,
         x: float,
         y: float,
         width: float | None = None,
         height: float | None = None,
-    ) -> "MapBuilder":
-        """Add a glyph, optionally overriding the default dimensions."""
-        self._steps.append(
-            {
-                "type": "glyph",
-                "id": id,
-                "kind": kind,
-                "label": label,
-                "x": x,
-                "y": y,
-                "size": {"width": width, "height": height},
-            }
-        )
-        return self
+    ) -> BuilderGlyph:
+        """Add a glyph and return its editable definition."""
+        glyph = BuilderGlyph(self._builder, id, kind, label, x, y, width, height)
+        self._builder._steps.append(glyph)
+        return glyph
 
-    def process(self, id: str, *, x: float, y: float) -> "MapBuilder":
-        """Add a horizontal process with two ports."""
-        return self.glyph(id, "process", x=x, y=y)
+    def process(self, id: str, *, x: float, y: float) -> BuilderGlyph:
+        """Add a horizontal process with two ports and return its definition."""
+        return self.glyph(id, GlyphClass.PROCESS, x=x, y=y)
 
     def connect(
-        self, source: str, target: str, kind: str, *, id: str | None = None
-    ) -> "MapBuilder":
-        """Connect two glyphs using an optional explicit arc ID."""
-        self._steps.append(
-            {
-                "type": "connect",
-                "id": id,
-                "kind": kind,
-                "source": source,
-                "target": target,
-            }
-        )
-        return self
+        self,
+        source: str | BuilderGlyph,
+        target: str | BuilderGlyph,
+        kind: str | ArcClass,
+        *,
+        id: str | None = None,
+    ) -> BuilderArc:
+        """Connect two glyphs by object or ID and return the editable arc."""
+        arc = BuilderArc(self._builder, id, kind, source, target)
+        self._builder._steps.append(arc)
+        return arc
 
     def build(self) -> Document:
-        """Resolve IDs, compute geometry and return a mutable document."""
-        return _run("build", id=self.id, language=self.language, steps=self._steps)
+        """Resolve IDs and return a fresh document with computed geometry."""
+        builder = self._builder
+        return _run(
+            "build",
+            id=builder.id,
+            language=builder.language,
+            steps=[step._step() for step in builder._steps],
+        )
+
+
+class MapBuilder(_BuilderOperations):
+    """Build a map using center coordinates. Add endpoints before connecting them.
+
+    Edit the returned glyphs and arcs before calling build(). Each build validates
+    the current definitions in Rust and returns an independent document.
+    """
+
+    def __init__(self, id: str, language: str | MapLanguage = "PD") -> None:
+        """Start a PD, ER or AF map at its latest specification."""
+        self.id = id
+        self.language = (
+            language.value if isinstance(language, MapLanguage) else language
+        )
+        self._steps: IdList[BuilderGlyph | BuilderArc] = IdList()
+
+    @property
+    def _builder(self) -> MapBuilder:
+        return self
+
+    def __getitem__(self, key: int | str) -> BuilderGlyph | BuilderArc:
+        """Find a definition by ID or creation order."""
+        return self._steps[key]
+
+
+@dataclass(slots=True)
+class BuilderGlyph(_BuilderOperations):
+    """Mutable glyph definition. Coordinates describe the center of the glyph."""
+
+    _owner: MapBuilder = field(repr=False)
+    id: str
+    kind: str | GlyphClass
+    label: str | None
+    x: float
+    y: float
+    width: float | None
+    height: float | None
+
+    @property
+    def _builder(self) -> MapBuilder:
+        return self._owner
+
+    def _step(self) -> dict[str, Any]:
+        return {
+            "type": "glyph",
+            "id": self.id,
+            "kind": self.kind,
+            "label": self.label,
+            "x": self.x,
+            "y": self.y,
+            "size": {"width": self.width, "height": self.height},
+        }
+
+
+@dataclass(slots=True)
+class BuilderArc(_BuilderOperations):
+    """Mutable connection. Omit the ID to let Rust assign one at build time."""
+
+    _owner: MapBuilder = field(repr=False)
+    id: str | None
+    kind: str | ArcClass
+    source: str | BuilderGlyph
+    target: str | BuilderGlyph
+
+    @property
+    def _builder(self) -> MapBuilder:
+        return self._owner
+
+    def _endpoint(self, endpoint: str | BuilderGlyph) -> str:
+        if isinstance(endpoint, str):
+            return endpoint
+        if not isinstance(endpoint, BuilderGlyph):
+            raise TypeError("Expected a glyph or its ID")
+        if endpoint._owner is not self._owner:
+            raise ValueError(f"Glyph '{endpoint.id}' belongs to another builder")
+        return endpoint.id
+
+    def _step(self) -> dict[str, Any]:
+        return {
+            "type": "connect",
+            "id": self.id,
+            "kind": self.kind,
+            "source": self._endpoint(self.source),
+            "target": self._endpoint(self.target),
+        }

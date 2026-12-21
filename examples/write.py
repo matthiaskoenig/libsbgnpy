@@ -8,7 +8,7 @@ python examples/write.py
 from pathlib import Path
 
 from libsbgnpy import (
-    LATEST,
+    LATEST_MAP_VERSIONS,
     Arc,
     ArcClass,
     Bbox,
@@ -36,7 +36,7 @@ def write_glyph(f: Path) -> Sbgn:
     """
     map = Map(
         id="glyph",
-        version=LATEST[MapLanguage.PROCESS_DESCRIPTION],
+        version=LATEST_MAP_VERSIONS[MapLanguage.PROCESS_DESCRIPTION],
         language=MapLanguage.PROCESS_DESCRIPTION,
     )
     sbgn = Sbgn(map=[map])
@@ -68,7 +68,7 @@ def write_process(f: Path) -> Sbgn:
     """
     map = Map(
         id="process",
-        version=LATEST[MapLanguage.PROCESS_DESCRIPTION],
+        version=LATEST_MAP_VERSIONS[MapLanguage.PROCESS_DESCRIPTION],
         language=MapLanguage.PROCESS_DESCRIPTION,
         bbox=Bbox(x=0, y=0, w=363, h=253),
     )
@@ -193,7 +193,7 @@ def write_annotation(f: Path) -> Sbgn:
     """
     map = Map(
         id="annotation",
-        version=LATEST[MapLanguage.PROCESS_DESCRIPTION],
+        version=LATEST_MAP_VERSIONS[MapLanguage.PROCESS_DESCRIPTION],
         language=MapLanguage.PROCESS_DESCRIPTION,
     )
     sbgn = Sbgn(map=[map])

@@ -12,7 +12,7 @@ python examples/extension.py
 from pathlib import Path
 
 from libsbgnpy import (
-    LATEST,
+    LATEST_MAP_VERSIONS,
     Map,
     MapLanguage,
     Sbgn,
@@ -48,7 +48,7 @@ def write_extension(f: Path) -> Sbgn:
     """
     map = Map(
         id="extension",
-        version=LATEST[MapLanguage.PROCESS_DESCRIPTION],
+        version=LATEST_MAP_VERSIONS[MapLanguage.PROCESS_DESCRIPTION],
         language=MapLanguage.PROCESS_DESCRIPTION,
     )
     sbgn = Sbgn(map=[map])

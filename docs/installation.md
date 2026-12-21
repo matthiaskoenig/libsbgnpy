@@ -4,9 +4,11 @@ Choose a binding for the same SBGN-ML engine. All three support creating maps, r
 
 | Language | Install | Example |
 | --- | --- | --- |
-| Python | `uv add libsbgnpy` | [Build a map](core.md#create-and-edit-a-map) |
+| Python | `uv add libsbgnpy` | [Build a map](core.md#python) |
 | Rust | `cargo add libsbgn-core libsbgn-render` | [Use the typed model](core.md#rust) |
 | JavaScript or TypeScript | `npm install libsbgn-wasm` | [Load WebAssembly](core.md#javascript) |
+
+The [language examples](core.md) use the ID lookups, builder objects and enums in libsbgnpy 0.11.0, libsbgn-core 0.2.0 and libsbgn-wasm 0.2.0. You can also try them in the [Python scratchpad](pyodide.md).
 
 ## JavaScript and TypeScript
 
@@ -18,7 +20,7 @@ npm install libsbgn-wasm
 
 ## Python
 
-The development branch supports Python 3.12 through 3.15. For Python 3.11.5 or later in the 3.11 series, use [libsbgnpy 0.10.0](https://pypi.org/project/libsbgnpy/0.10.0/).
+libsbgnpy 0.11.0 supports Python 3.12 through 3.15. For Python 3.11.5 or later in the 3.11 series, use [libsbgnpy 0.10.0](https://pypi.org/project/libsbgnpy/0.10.0/).
 
 ### With uv
 

@@ -146,3 +146,83 @@ def test_builder() -> None:
     assert m.build()["maps"]
     with pytest.raises(ValueError, match="Duplicate ID"):
         m.process("p", x=0, y=0).build()
+
+
+def test_object_endpoints_and_edits() -> None:
+    """Builder edits follow object identity and builds are independent."""
+    from libsbgnpy import ArcClass, GlyphClass, MapBuilder, MapLanguage
+
+    builder = MapBuilder("conversion", MapLanguage.PROCESS_DESCRIPTION)
+    a = builder.glyph("a", GlyphClass.SIMPLE_CHEMICAL, "A", x=0, y=0)
+    p = builder.process("p", x=120, y=0)
+    b = builder.glyph("b", GlyphClass.SIMPLE_CHEMICAL, "B", x=240, y=0)
+    arc = builder.connect(a, p, ArcClass.CONSUMPTION, id="input")
+    builder.connect("p", b, "production")
+    assert builder[0] is builder["a"] is a
+    assert builder["input"] is arc and arc.source is a and arc.target is p
+    before = builder.build()
+    a.label = "Glucose"
+    a.id = "glucose"
+    arc.id = "consume"
+    after = builder.build()
+    assert before["maps"]["conversion"]["glyphs"]["a"]["label"]["text"] == "A"
+    model = after["maps"]["conversion"]
+    assert model["arcs"]["consume"]["source"] == "glucose"
+    assert model["glyphs"]["p"]["ports"]["p.in"]["id"] == "p.in"
+    assert model["glyphs"][-1] is model["glyphs"]["b"]
+    assert model["glyphs"][:1] == [model["glyphs"]["glucose"]]
+    model["glyphs"]["glucose"]["kind"] = GlyphClass.MACROMOLECULE
+    assert not core.validate(core.write(after))
+    assert "Glucose" in core.render_svg(after)
+    other = MapBuilder("other").process("p", x=0, y=0)
+    with pytest.raises(ValueError, match="another builder"):
+        builder.connect(a, other, ArcClass.CONSUMPTION).build()
+
+
+def test_lookup_after_read_and_mutation() -> None:
+    """Find nested IDs and edit the same objects the writer uses."""
+    from libsbgnpy import read_sbgn_from_string, write_sbgn_to_string
+
+    doc = core.new_document("m", "ER")
+    box = {"x": 0, "y": 0, "width": 20, "height": 20}
+    child = {"id": "inner", "kind": "entity", "bbox": box}
+    doc["maps"]["m"]["arc_groups"].append(
+        {
+            "kind": "interaction",
+            "glyphs": [
+                {"id": "parent", "kind": "entity", "bbox": box, "glyphs": [child]}
+            ],
+        }
+    )
+    xml = core.write(doc)
+    doc = core.read(xml)
+    glyphs = doc["maps"][0]["arc_groups"][0]["glyphs"]["parent"]["glyphs"]
+    assert core.get_by_id(doc, "inner") is glyphs["inner"]
+    glyphs[0]["id"] = "new"
+    assert core.get_by_id(doc, "inner") is None
+    with pytest.raises(KeyError, match="inner"):
+        glyphs["inner"]
+    assert glyphs.pop() is not None
+    assert core.get_by_id(doc, "new") is None
+
+    sbgn = read_sbgn_from_string(xml)
+    nested = sbgn.get_by_id("parent").glyph
+    assert nested["inner"] is nested[0]
+    nested["inner"].id = "changed"
+    assert sbgn.get_by_id("changed") is nested[0]
+    assert 'id="changed"' in write_sbgn_to_string(sbgn)
+
+
+def test_dataclass_id_collections() -> None:
+    """Constructor lists, replacements and XML input support the same lookups."""
+    from libsbgnpy import Map, Sbgn, read_sbgn_from_string, write_sbgn_to_string
+
+    first = Map(id="first")
+    doc = Sbgn(map=[first])
+    assert doc.map["first"] is first
+    doc.map = [Map(id="second")]
+    assert doc.map["second"] is doc.map[0]
+    with pytest.raises(KeyError):
+        doc.map["first"]
+    xml = write_sbgn_to_string(doc)
+    assert read_sbgn_from_string(xml).map["second"].id == "second"

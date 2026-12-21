@@ -6,7 +6,7 @@ language, and it cannot express that a map declares its language. This module
 holds what the specifications add on top of the schema:
 
 - the specification every `MapVersion` refers to, see `SPECIFICATIONS`, and the
-  latest specification of every language, see `LATEST`,
+  latest specification of every language, see `LATEST_MAP_VERSIONS`,
 - the glyph and arc classes of every language, see `GLYPH_CLASSES` and
   `ARC_CLASSES`, and the classes which are deprecated, see
   `DEPRECATED_GLYPH_CLASSES`,
@@ -77,7 +77,11 @@ _languages = {MapLanguage(key): value for key, value in _catalogue["languages"].
 LANGUAGE_ABBREVIATIONS = {
     lang: info["abbreviation"] for lang, info in _languages.items()
 }
-LATEST = {lang: MapVersion(info["latest"]) for lang, info in _languages.items()}
+LATEST_MAP_VERSIONS = {
+    lang: MapVersion(info["latest"]) for lang, info in _languages.items()
+}
+# Compatibility with releases through 0.10.0.
+LATEST = LATEST_MAP_VERSIONS
 GLYPH_CLASSES = {
     lang: frozenset(map(GlyphClass, info["glyphs"]))
     for lang, info in _languages.items()

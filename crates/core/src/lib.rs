@@ -14,11 +14,37 @@ use roxmltree::{Document as Xml, Node};
 use serde::Serialize;
 
 pub use api::request;
-pub use builder::{MapBuilder, Size};
+pub use builder::{GlyphRef, MapBuilder, Size};
 pub use model::*;
 use specification::language;
 pub use specification::{Catalogue, Specification, Vocabulary, language_of, specifications};
 pub use xml::{decode, upconvert};
+
+// The XML model keeps unknown strings for validation. Authoring APIs also
+// accept these schema values so editors can complete their names.
+macro_rules! vocabulary {
+    ($name:ident { $($variant:ident => $value:literal,)* }) => {
+        #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+        pub enum $name { $($variant,)* }
+
+        impl $name {
+            /// Return the exact XML attribute value.
+            pub const fn as_str(self) -> &'static str {
+                match self { $(Self::$variant => $value,)* }
+            }
+        }
+
+        impl AsRef<str> for $name {
+            fn as_ref(&self) -> &str { self.as_str() }
+        }
+
+        impl From<$name> for String {
+            fn from(value: $name) -> Self { value.as_str().into() }
+        }
+    };
+}
+
+include!("vocabulary.rs");
 
 pub const SBGN_NAMESPACE: &str = "http://sbgn.org/libsbgn/0.3";
 pub const RENDER_NAMESPACE: &str = "http://www.sbml.org/sbml/level3/version1/render/version1";

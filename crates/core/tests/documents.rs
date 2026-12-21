@@ -152,3 +152,25 @@ fn builder_errors_leave_state_unchanged() {
     m.glyph("p", "macromolecule", "x", 100., 0.).unwrap();
     assert_eq!(m.build().maps[0].glyphs.len(), 2);
 }
+
+#[test]
+fn edit_by_id_and_connect_builder_objects() -> Result<(), String> {
+    use libsbgn_core::{ArcClass, GlyphClass, MapBuilder, MapLanguage};
+    let mut m = MapBuilder::new("reaction", MapLanguage::ProcessDescription)?;
+    let a = m.glyph("a", GlyphClass::SimpleChemical, "A", 0., 0.)?;
+    let p = m.process("p", 150., 0.)?;
+    m.glyph("b", GlyphClass::SimpleChemical, "B", 300., 0.)?;
+    let arc = m.connect_as("in", &a, &p, ArcClass::Consumption)?;
+    assert_eq!(arc.target, "p.in");
+    m.connect(p, "b", ArcClass::Production)?;
+    let mut doc = m.build();
+    let map = doc.map_mut("reaction").unwrap();
+    map.glyph_mut(&a.id).unwrap().set_label("Sugar");
+    map.arc_mut("in").unwrap().id = "consume".into();
+    let map = doc.map("reaction").unwrap();
+    assert!(map.arc("in").is_none());
+    assert_eq!(map.arc("consume").unwrap().source, "a");
+    assert_eq!(map.glyph("p").unwrap().port("p.in").unwrap().id, "p.in");
+    assert!(write(&doc)?.contains("Sugar"));
+    Ok(())
+}

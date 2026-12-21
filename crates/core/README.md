@@ -9,22 +9,22 @@ cargo add libsbgn-core
 ## Create a process description
 
 ```rust
-use libsbgn_core::{MapBuilder, read, validate, validate_schematron, write};
+use libsbgn_core::{ArcClass, GlyphClass, MapBuilder, read, validate, validate_schematron, write};
 
 fn main() -> Result<(), String> {
     let mut m = MapBuilder::new("conversion", "PD")?;
-    m.glyph("a", "simple chemical", "A", 40., 50.)?;
-    m.process("p", 150., 50.)?;
-    m.glyph("b", "simple chemical", "B", 260., 50.)?;
-    m.connect("a", "p", "consumption")?;
-    m.connect("p", "b", "production")?;
+    let a = m.glyph("a", GlyphClass::SimpleChemical, "A", 40., 50.)?;
+    let p = m.process("p", 150., 50.)?;
+    let b = m.glyph("b", GlyphClass::SimpleChemical, "B", 260., 50.)?;
+    m.connect(&a, &p, ArcClass::Consumption)?;
+    m.connect(&p, &b, ArcClass::Production)?;
 
     let xml = write(&m.build())?;
     assert!(validate(&xml).is_empty());
     assert!(validate_schematron(&xml).is_empty());
 
     let mut doc = read(&xml)?;
-    doc.maps[0].glyph_mut("b").unwrap().set_label("Product");
+    doc.map_mut("conversion").unwrap().glyph_mut(&b.id).unwrap().set_label("Product");
     println!("{}", write(&doc)?);
     Ok(())
 }

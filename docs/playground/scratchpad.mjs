@@ -39,6 +39,7 @@ class Scratchpad extends HTMLElement {
         <div class="sb-source">
           <div class="sb-bar">
             <strong>Python</strong>
+            <span class="sb-hint">Ctrl+Space to complete</span>
             <label><input data-live type="checkbox" checked disabled> Live</label>
             <button data-stop disabled>Stop</button>
             <button data-run title="Ctrl / ⌘ + Enter" disabled>Run</button>

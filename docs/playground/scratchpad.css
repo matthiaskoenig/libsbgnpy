@@ -232,3 +232,30 @@ sbgn-scratchpad .sb-inspector {
   sbgn-scratchpad .sb-camera { gap: .15rem; padding-inline: .25rem; flex-wrap: wrap; }
 }
 .md-typeset sbgn-scratchpad [hidden] { display: none; }
+
+sbgn-scratchpad .sb-hint { color: var(--brand-ink-muted); font-size: .59rem; }
+@container (max-width: 32rem) {
+  sbgn-scratchpad .sb-hint { display: none; }
+}
+sbgn-scratchpad .cm-tooltip-autocomplete {
+  background: var(--brand-surface);
+  color: var(--brand-ink);
+  border: 1px solid var(--brand-rule);
+  border-radius: .3rem;
+  font: .64rem/1.6 var(--md-code-font-family), monospace;
+  box-shadow: 0 .2rem .8rem #0002;
+}
+sbgn-scratchpad .cm-tooltip-autocomplete ul[role=listbox] {
+  margin: 0;
+  padding: .15rem;
+  max-height: 10rem;
+}
+sbgn-scratchpad .cm-tooltip-autocomplete ul[role=listbox] li {
+  margin: 0;
+  padding: .12rem .35rem;
+  border-radius: .15rem;
+}
+sbgn-scratchpad .cm-tooltip-autocomplete ul[role=listbox] li[aria-selected] {
+  color: var(--brand-surface);
+  background: var(--brand-ink);
+}

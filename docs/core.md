@@ -1,62 +1,80 @@
-# Working with the Rust core
+# Language Bindings
 
-`libsbgn-core` reads and writes SBGN-ML, resolves specification versions and validates maps. Python, Pyodide and JavaScript use the same Rust engine. [Install the packages](installation.md) or try the [browser scratchpad](pyodide.md). The Python wheel and JavaScript package include the renderer. In Rust, add the renderer separately when you need images.
+Build the same reaction in [Python](#python), [Rust](#rust) or [JavaScript](#javascript). Each example creates two chemicals and a process, connects them, changes a label and checks the resulting SBGN-ML.
 
-| Operation | Python | [Rust](#rust) | [JavaScript](#javascript) |
-| --- | --- | --- | --- |
-| Create a map | `core.MapBuilder` | `MapBuilder::new` | `sbgn.mapBuilder` |
-| Parse and serialize XML | `core.read`, `core.write` | `read`, `write` | `sbgn.read`, `sbgn.write` |
-| Check a map | `core.validate` | `validate` | `sbgn.validate` |
-| Draw an SVG | `core.render_svg` | `Renderer::render_svg` | `sbgn.renderSvg` |
-| Draw a PNG | `core.render_png` | `Renderer::render_png` | `sbgn.renderPng` |
+[Install a package](installation.md) or try Python in the [browser scratchpad](pyodide.md). These examples require libsbgnpy 0.11.0 or libsbgn-core and libsbgn-wasm 0.2.0, depending on your language.
 
-## Create and edit a map
+## Python
 
-This example makes a complete Process Description map. It connects a process to its substrate and product without requiring port IDs, bounding boxes or arc coordinates.
+### Create and edit a map
 
 ```python
-from libsbgnpy import core
+from libsbgnpy import ArcClass, GlyphClass, MapBuilder, core
 
-m = core.MapBuilder("conversion", "PD")
-m.glyph("a", "simple chemical", "A", x=40, y=50)
-m.process("p", x=150, y=50)
-m.glyph("b", "simple chemical", "B", x=260, y=50)
-m.connect("a", "p", "consumption")
-m.connect("p", "b", "production")
+m = MapBuilder("conversion")
+a = m.glyph("a", GlyphClass.SIMPLE_CHEMICAL, "A", x=40, y=50)
+p = m.process("p", x=150, y=50)
+b = m.glyph("b", GlyphClass.SIMPLE_CHEMICAL, "B", x=260, y=50)
+m.connect(a, p, ArcClass.CONSUMPTION)
+m.connect(p, b, ArcClass.PRODUCTION)
 doc = m.build()
+
+doc["maps"]["conversion"]["glyphs"]["b"]["label"]["text"] = "Product"
 xml = core.write(doc)
-print(core.validate(xml))
-print(core.validate_schematron(xml))
+assert not core.validate(xml)
 ```
 
-The builder uses center coordinates. To override the class defaults, pass `width` and `height` to `glyph`. To name an arc explicitly, pass `id` to `connect`. Add endpoints before connecting them. The builder creates horizontal processes with ports named `p.in` and `p.out` for a process named `p`. It chooses these ports for flux arcs and the process body for modulation. Place inputs on the left and outputs on the right.
+The Python wheel includes the renderer. Call `core.render_svg(doc)` for SVG text or `core.render_png(doc)` for PNG bytes. For file I/O and the dataclass API, see [Reading and writing](io.md).
 
-Python and JavaScript send all operations to Rust in one call to `build()`. Each call returns an independent document. An unknown endpoint, class, repeated ID or invalid size raises an error at build time. Run the separate validation checks for the semantic rules of each language.
+## Rust
 
-Use the full model for curved arcs, annotations, custom geometry, submaps and arc groups. It is also available for reading and editing existing XML.
+Use `libsbgn-core` for documents and add `libsbgn-render` for [SVG and PNG](images.md#rust). Methods that look up an ID return `Option`. Use the `_mut` variant to edit the original object.
 
-```python
-from libsbgnpy import core
+```rust
+use libsbgn_core::{ArcClass, GlyphClass, MapBuilder, MapLanguage, validate, write};
 
-doc = core.new_document("activity", "AF")
-m = doc["maps"][0]
-m["glyphs"].append(
-    {
-        "id": "g1",
-        "kind": "biological activity",
-        "label": {"text": "Kinase"},
-        "bbox": {"x": 20, "y": 10, "width": 80, "height": 40},
-    }
-)
-xml = core.write(doc)
-copy = core.read(xml)
-copy["maps"][0]["glyphs"][0]["label"]["text"] = "Active kinase"
-updated = core.write(copy)
-print(core.map_language(m))
-print(core.validate(updated))
+fn main() -> Result<(), String> {
+    let mut m = MapBuilder::new("conversion", MapLanguage::ProcessDescription)?;
+    let a = m.glyph("a", GlyphClass::SimpleChemical, "A", 40., 50.)?;
+    let p = m.process("p", 150., 50.)?;
+    let b = m.glyph("b", GlyphClass::SimpleChemical, "B", 260., 50.)?;
+    m.connect(&a, &p, ArcClass::Consumption)?;
+    m.connect(&p, &b, ArcClass::Production)?;
+
+    let mut doc = m.build();
+    let map = doc.map_mut("conversion").ok_or("Missing map")?;
+    map.glyph_mut(&b.id).ok_or("Missing product")?.set_label("Product");
+    let xml = write(&doc)?;
+    assert!(validate(&xml).is_empty());
+    Ok(())
+}
 ```
 
-`new_document` accepts PD, AF, ER or a full language name. It selects the latest registered version. A map read from XML keeps its original version and language declarations. Use `core.specifications()` for version identifiers, publication metadata and the classes of each language.
+The builder returns a `GlyphRef` that you can reuse across connections. Use `map.glyph("a")` or `map.arc("arc1")` to inspect elements, including those inside groups. Use `glyph.port("p.in")` to find a port.
+
+## JavaScript
+
+The [npm package](https://www.npmjs.com/package/libsbgn-wasm) includes WebAssembly and TypeScript declarations. Initialize the engine once, then reuse it. Save the example as `map.mjs` and run `node map.mjs`.
+
+```js
+import {ArcClass, GlyphClass, createLibSbgn} from "libsbgn-wasm";
+
+const sbgn = await createLibSbgn();
+const m = sbgn.mapBuilder("conversion");
+const a = m.glyph("a", GlyphClass.SIMPLE_CHEMICAL, {label: "A", x: 40, y: 50});
+const p = m.process("p", {x: 150, y: 50});
+const b = m.glyph("b", GlyphClass.SIMPLE_CHEMICAL, {label: "B", x: 260, y: 50});
+m.connect(a, p, ArcClass.CONSUMPTION);
+m.connect(p, b, ArcClass.PRODUCTION);
+const doc = m.build();
+
+const product = sbgn.getById(doc, "b");
+if (product && "label" in product && product.label) product.label.text = "Product";
+const xml = sbgn.write(doc);
+console.log(sbgn.validate(xml));
+```
+
+`getById` returns the original object or `undefined`. Use `sbgn.renderSvg(doc)` for an SVG string and `sbgn.renderPng(doc)` for a `Uint8Array`. For native browser modules, serve the package's `.mjs` files alongside its `runtime/` directory and import from the URL of `index.mjs`.
 
 ## Model names
 
@@ -81,46 +99,3 @@ The [typed JavaScript definitions](https://github.com/matthiaskoenig/libsbgnpy/b
 `core.validate(xml)` checks structure, language, finite coordinates, nonnegative box sizes and references. `core.validate_schematron(xml)` runs the upstream basic phase independently for each map. See [the audit](schematron-triage.md) for the differences between the upstream rules and current specifications. The core checks the bundled schemas and rule sets only. It has no general XSD or XPath evaluator.
 
 Each finding has a severity, code, message, optional element ID and one-based source line and column. Malformed input produces an XML finding. Reading instead raises `ValueError` in Python or `SbgnError` in JavaScript. The core rejects DTDs and limits model parsing to 64 XML levels. XML serialization normalizes formatting and writes SBGN-ML 0.3. Keep the original file when byte-for-byte preservation matters.
-
-## Rust
-
-With Rust 1.90 or later, run `cargo add libsbgn-core` for the [document API](https://docs.rs/libsbgn-core/). Add [libsbgn-render](https://docs.rs/libsbgn-render/) with `cargo add libsbgn-render` for [SVG and PNG](images.md#rust). `read_file` honors the BOM and encoding declaration. `read` accepts decoded text. Both return owned documents.
-
-```rust
-use libsbgn_core::{MapBuilder, validate, write};
-
-fn main() -> Result<(), String> {
-    let mut m = MapBuilder::new("activity", "AF")?;
-    m.glyph("a", "biological activity", "Signal", 0., 0.)?;
-    m.glyph("b", "biological activity", "Response", 180., 0.)?;
-    m.connect("a", "b", "positive influence")?;
-    let mut doc = m.build();
-    doc.maps[0].glyph_mut("a").unwrap().set_label("New signal");
-    let xml = write(&doc)?;
-    assert!(validate(&xml).is_empty());
-    Ok(())
-}
-```
-
-## JavaScript
-
-Install [libsbgn-wasm](https://www.npmjs.com/package/libsbgn-wasm) with `npm install libsbgn-wasm`.
-
-The package includes the compiled WebAssembly module and TypeScript declarations. Save this example as `map.mjs` and run `node map.mjs`. Initialize once and reuse the instance for synchronous operations.
-
-```js
-import {createLibSbgn} from "libsbgn-wasm";
-
-const sbgn = await createLibSbgn();
-const doc = sbgn.mapBuilder("activity", "AF")
-  .glyph("a", "biological activity", {label: "Signal", x: 0, y: 0})
-  .glyph("b", "biological activity", {label: "Response", x: 180, y: 0})
-  .connect("a", "b", "positive influence")
-  .build();
-console.log(sbgn.mapLanguage(doc.maps[0]));
-console.log(sbgn.validate(sbgn.write(doc)));
-const svg = sbgn.renderSvg(doc);
-const png = sbgn.renderPng(doc, {width: 1200});
-```
-
-For a browser without a bundler, serve `index.mjs` and its sibling `runtime/` directory from `node_modules/libsbgn-wasm/`. Import the served `index.mjs` URL in a module script. If the binary lives elsewhere, pass its URL to `createLibSbgn`. Each instance owns its memory. See the [package guide](https://github.com/matthiaskoenig/libsbgnpy/tree/develop/js) for additional loading options.

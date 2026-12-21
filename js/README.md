@@ -13,19 +13,19 @@ npm install libsbgn-wasm
 Save this example as `map.mjs` and run `node map.mjs`.
 
 ```js
-import {createLibSbgn} from "libsbgn-wasm";
+import {ArcClass, GlyphClass, createLibSbgn} from "libsbgn-wasm";
 
 const sbgn = await createLibSbgn();
-const map = sbgn.mapBuilder("conversion", "PD")
-  .glyph("a", "simple chemical", {label: "Glucose", x: 40, y: 50})
-  .process("p", {x: 150, y: 50})
-  .glyph("b", "simple chemical", {label: "Product", x: 260, y: 50})
-  .connect("a", "p", "consumption")
-  .connect("p", "b", "production");
+const map = sbgn.mapBuilder("conversion");
+const a = map.glyph("a", GlyphClass.SIMPLE_CHEMICAL, {label: "Glucose", x: 40, y: 50});
+const p = map.process("p", {x: 150, y: 50});
+const b = map.glyph("b", GlyphClass.SIMPLE_CHEMICAL, {label: "Product", x: 260, y: 50});
+map.connect(a, p, ArcClass.CONSUMPTION);
+map.connect(p, b, ArcClass.PRODUCTION);
 const xml = sbgn.write(map.build());
 const document = sbgn.read(xml);
-const label = document.maps[0].glyphs?.[0]?.label;
-if (label) label.text = "Fructose";
+const product = sbgn.getById(document, "b");
+if (product && "label" in product && product.label) product.label.text = "Fructose";
 console.log(sbgn.write(document));
 console.log(sbgn.validate(sbgn.write(document)));
 ```
@@ -33,7 +33,7 @@ console.log(sbgn.validate(sbgn.write(document)));
 ## Browser loading
 
 With a bundler, keep the WASM asset relative to `index.mjs`. For native browser
-modules, copy `index.mjs` and the `runtime/` directory from
+modules, copy the `.mjs` modules and the `runtime/` directory from
 `node_modules/libsbgn-wasm/` to the same public directory. Import
 `createLibSbgn` from the served URL of `index.mjs` in a module script.
 To host the binary separately, pass its URL, bytes or a compiled WebAssembly

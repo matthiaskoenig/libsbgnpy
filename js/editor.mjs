@@ -1,7 +1,9 @@
 import {parser as xmlParser} from "@lezer/xml";
 import {classHighlighter, highlightCode} from "@lezer/highlight";
 import {defaultKeymap, history, historyKeymap} from "@codemirror/commands";
-import {python} from "@codemirror/lang-python";
+import {acceptCompletion, autocompletion} from "@codemirror/autocomplete";
+import {sbgnCompletion} from "./completion.mjs";
+import {globalCompletion, localCompletionSource, python} from "@codemirror/lang-python";
 import {bracketMatching, indentUnit, syntaxHighlighting} from "@codemirror/language";
 import {EditorState} from "@codemirror/state";
 import {EditorView, keymap, lineNumbers} from "@codemirror/view";
@@ -9,10 +11,18 @@ import {EditorView, keymap, lineNumbers} from "@codemirror/view";
 export function editor(parent, run, changed) {
   const extensions = [
     python(), syntaxHighlighting(classHighlighter), bracketMatching(), lineNumbers(),
+    autocompletion({
+      // A partially typed import is also a Python local. Prefer the actual
+      // package members so Tab completes the name instead of inserting itself.
+      override: [context => sbgnCompletion(context) ?? localCompletionSource(context), globalCompletion],
+      interactionDelay: 0,
+      icons: false,
+    }),
     history(), indentUnit.of("    "), EditorView.lineWrapping,
     EditorView.contentAttributes.of({"aria-label": "Python code", spellcheck: "false"}),
     EditorView.updateListener.of(update => { if (update.docChanged) changed(); }),
     keymap.of([
+      {key: "Tab", run: acceptCompletion},
       {key: "Mod-Enter", run: () => { run(); return true; }},
       ...defaultKeymap, ...historyKeymap,
     ]),

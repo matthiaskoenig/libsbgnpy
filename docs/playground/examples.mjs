@@ -8,27 +8,31 @@ export const sample = `<sbgn xmlns="http://sbgn.org/libsbgn/0.3">
 </sbgn>`;
 
 export const examples = {
-  "Activity flow": `from libsbgnpy import core
+  "Activity flow": `from libsbgnpy import ArcClass, GlyphClass
+from libsbgnpy import MapBuilder, MapLanguage
 
-m = core.MapBuilder("activity", "AF")
-m.glyph("a", "biological activity", "Signal", x=0, y=0)
-m.glyph("b", "biological activity", "Response", x=180, y=0)
-m.connect("a", "b", "positive influence")
-
-doc = m.build()
-print("Created", len(doc["maps"][0]["glyphs"]), "activities")`,
-
-  "Process description": `from libsbgnpy import core
-
-m = core.MapBuilder("reaction", "PD")
-m.glyph("a", "simple chemical", "Glucose", x=0, y=0)
-m.glyph("b", "simple chemical", "Fructose", x=280, y=0)
-m.process("p", x=140, y=0)
-m.connect("a", "p", "consumption")
-m.connect("p", "b", "production")
+m = MapBuilder("activity", MapLanguage.ACTIVITY_FLOW)
+activity = GlyphClass.BIOLOGICAL_ACTIVITY
+signal = m.glyph("a", activity, "Signal", x=0, y=0)
+response = m.glyph("b", activity, "Response", x=180, y=0)
+m.connect(signal, response, ArcClass.POSITIVE_INFLUENCE)
 
 doc = m.build()
-for arc in doc["maps"][0]["arcs"]:
+glyphs = doc["maps"]["activity"]["glyphs"]
+print("Created", len(glyphs), "activities")`,
+
+  "Process description": `from libsbgnpy import MapBuilder, GlyphClass, ArcClass
+
+m = MapBuilder("reaction")
+chemical = GlyphClass.SIMPLE_CHEMICAL
+a = m.glyph("a", chemical, "Glucose", x=0, y=0)
+p = m.process("p", x=140, y=0)
+b = m.glyph("b", chemical, "Fructose", x=280, y=0)
+m.connect(a, p, ArcClass.CONSUMPTION)
+m.connect(p, b, ArcClass.PRODUCTION)
+
+doc = m.build()
+for arc in doc["maps"]["reaction"]["arcs"]:
     print(arc["kind"], arc["source"], arc["target"])`,
 
   "Local rendering": `from libsbgnpy import core, render_sbgn
@@ -73,7 +77,7 @@ doc["maps"][0]["extensions"] = [style]`,
   "Edit a label": `from libsbgnpy import core
 
 doc = core.read(xml)
-glyph = doc["maps"][0]["glyphs"][0]
+glyph = core.get_by_id(doc, "g1")
 print("Original label", glyph["label"]["text"])
 glyph["label"]["text"] = "Fructose"`,
 

@@ -8,7 +8,7 @@ the functions to read, write, validate and render SBGN documents.
 import logging
 
 from libsbgnpy import core
-from libsbgnpy.core import read, validate_schema, write
+from libsbgnpy.core import MapBuilder, get_by_id, read, validate_schema, write
 from libsbgnpy.image import RenderError, render_sbgn
 from libsbgnpy.io import (
     element_from_string,
@@ -55,6 +55,7 @@ from libsbgnpy.sbgn import (
 from libsbgnpy.schematron import Issue, validate_schematron
 from libsbgnpy.specification import (
     LATEST,
+    LATEST_MAP_VERSIONS,
     SPECIFICATIONS,
     Specification,
     check_map,
@@ -64,13 +65,14 @@ from libsbgnpy.specification import (
 from libsbgnpy.validator import validate, validate_xsd
 
 __author__ = "Matthias Koenig"
-__version__ = "0.10.0"
+__version__ = "0.11.0"
 
 # the package does not configure logging, see `libsbgnpy.log`
 logging.getLogger(__name__).addHandler(logging.NullHandler())
 
 __all__ = [
     "LATEST",
+    "LATEST_MAP_VERSIONS",
     "SPECIFICATIONS",
     "Arc",
     "ArcClass",
@@ -90,6 +92,7 @@ __all__ = [
     "ListOfGradientDefinitions",
     "ListOfStyles",
     "Map",
+    "MapBuilder",
     "MapLanguage",
     "MapVersion",
     "Point",
@@ -105,6 +108,7 @@ __all__ = [
     "core",
     "element_from_string",
     "element_to_string",
+    "get_by_id",
     "map_language",
     "read",
     "read_render_from_extension",

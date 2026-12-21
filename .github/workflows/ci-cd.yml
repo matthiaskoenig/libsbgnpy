@@ -51,8 +51,8 @@ jobs:
         cargo fmt --all --check
         cargo clippy --locked --workspace --all-targets -- -D warnings
         cargo test --locked --workspace --quiet
-        cargo package --locked --quiet -p libsbgn-core
-        cargo package --locked --quiet -p libsbgn-render
+        # Verify the renderer against the core in this release before either is published.
+        cargo package --locked --quiet -p libsbgn-core -p libsbgn-render
     - name: Test with tox
       # the runner is billed by wall time: the tests run on every core, the
       # slowest are listed so they stay visible
