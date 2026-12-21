@@ -1,6 +1,6 @@
 # Create and edit maps
 
-Start with `MapBuilder` to place glyphs and draw connecting arcs. Try this example in the [browser scratchpad](pyodide.md) or with [libsbgnpy 0.11.0 or later](installation.md). For an existing file, skip to [finding elements by ID](#find-and-edit-elements).
+Start with `MapBuilder` to place glyphs and draw connecting arcs. Try this example in the [browser scratchpad](pyodide.md) or with [libsbgnpy 0.11.1 or later](installation.md). For an existing file, skip to [finding elements by ID](#find-and-edit-elements).
 
 ## Build a reaction
 

@@ -243,7 +243,7 @@ checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
 name = "libsbgn-core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "encoding_rs",
  "quick-xml",
@@ -254,7 +254,7 @@ dependencies = [
 
 [[package]]
 name = "libsbgn-python"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "libsbgn-core",
  "libsbgn-render",
@@ -263,7 +263,7 @@ dependencies = [
 
 [[package]]
 name = "libsbgn-render"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "libsbgn-core",
  "resvg",
@@ -275,7 +275,7 @@ dependencies = [
 
 [[package]]
 name = "libsbgn-wasm"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "libsbgn-core",
  "libsbgn-render",
