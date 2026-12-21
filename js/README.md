@@ -6,15 +6,13 @@ a bundled font. It has no runtime dependencies.
 
 ## Install
 
-```sh
-npm install libsbgn-wasm
-```
-
-To install the JavaScript package directly from the GitHub release, run
+Download [libsbgn-wasm-0.1.0.tgz](https://github.com/matthiaskoenig/libsbgnpy/releases/download/libsbgn-wasm-0.1.0/libsbgn-wasm-0.1.0.tgz) from the GitHub release and save it in your project directory. Install the local file with npm.
 
 ```sh
-npm install https://github.com/matthiaskoenig/libsbgnpy/releases/download/libsbgn-wasm-0.1.0/libsbgn-wasm-0.1.0.tgz
+npm install ./libsbgn-wasm-0.1.0.tgz
 ```
+
+If you commit `package.json` and the lockfile, include the tarball so other installations can resolve the local dependency.
 
 Save this example as `map.mjs` and run `node map.mjs`.
 
