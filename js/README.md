@@ -1,10 +1,25 @@
 # libsbgn-wasm
 
-Use the Rust SBGN-ML engine in Node or in a browser. Each instance has its own
-memory. The WebAssembly module requires no imports or external services.
+Create, edit, validate and render SBGN-ML maps in Node.js or a browser.
+The package includes the compiled Rust engine, TypeScript declarations and
+a bundled font. It has no runtime dependencies.
+
+## Install
+
+```sh
+npm install libsbgn-wasm
+```
+
+To install the JavaScript package directly from the GitHub release, run
+
+```sh
+npm install https://github.com/matthiaskoenig/libsbgnpy/releases/download/libsbgn-wasm-0.1.0/libsbgn-wasm-0.1.0.tgz
+```
+
+Save this example as `map.mjs` and run `node map.mjs`.
 
 ```js
-import {createLibSbgn} from "./index.mjs";
+import {createLibSbgn} from "libsbgn-wasm";
 
 const sbgn = await createLibSbgn();
 const map = sbgn.mapBuilder("conversion", "PD")
@@ -15,14 +30,24 @@ const map = sbgn.mapBuilder("conversion", "PD")
   .connect("p", "b", "production");
 const xml = sbgn.write(map.build());
 const document = sbgn.read(xml);
-document.maps[0].glyphs[0].label.text = "Fructose";
+const label = document.maps[0].glyphs?.[0]?.label;
+if (label) label.text = "Fructose";
 console.log(sbgn.write(document));
-console.log(sbgn.validate(xml));
+console.log(sbgn.validate(sbgn.write(document)));
 ```
 
-Serve `index.mjs` alongside `runtime/libsbgn-core.wasm`, or pass a URL, bytes or
-a compiled WebAssembly module to `createLibSbgn`. The methods are synchronous
-once the factory resolves. Requests are limited to 64 MiB of UTF-8 JSON.
+## Browser loading
+
+With a bundler, keep the WASM asset relative to `index.mjs`. For native browser
+modules, copy `index.mjs` and the `runtime/` directory from
+`node_modules/libsbgn-wasm/` to the same public directory. Import
+`createLibSbgn` from the served URL of `index.mjs` in a module script.
+To host the binary separately, pass its URL, bytes or a compiled WebAssembly
+module to `createLibSbgn`. Each instance has its own memory.
+
+## API
+
+The methods are synchronous once the factory resolves. Requests are limited to 64 MiB of UTF-8 JSON.
 Reading malformed XML throws `SbgnError`. Validation returns findings with
 severity, code, message, element ID and one-based source coordinates.
 
@@ -33,7 +58,7 @@ severity, code, message, element ID and one-based source coordinates.
 - `renderFromExtension(map.extensions ?? [])` extracts style data.
 - `upconvert(xml)` updates older namespaces.
 - `readRender`, `writeRender` and `validateRender` handle Render extension XML.
-- [Type declarations](index.d.mts) describe the data model.
+- [Type declarations](https://github.com/matthiaskoenig/libsbgnpy/blob/develop/js/index.d.mts) describe the data model.
 
 ## Draw a map
 

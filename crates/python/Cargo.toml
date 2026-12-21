@@ -14,7 +14,7 @@ crate-type = ["cdylib"]
 [dependencies]
 libsbgn-core.workspace = true
 libsbgn-render.workspace = true
-pyo3 = { version = "0.30", features = ["abi3-py311"] }
+pyo3 = { version = "0.30", features = ["abi3-py312"] }
 
 [features]
 extension-module = ["pyo3/extension-module"]

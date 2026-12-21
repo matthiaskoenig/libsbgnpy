@@ -6,6 +6,9 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "Local SVG and PNG rendering of SBGN maps"
+documentation = "https://docs.rs/libsbgn-render"
+keywords = ["sbgn", "sbgn-ml", "biology", "svg", "png"]
+categories = ["science", "rendering"]
 
 [dependencies]
 libsbgn-core.workspace = true

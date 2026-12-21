@@ -1,16 +1,28 @@
 {
   "name": "libsbgn-wasm",
   "version": "0.1.0",
+  "description": "Create, validate and render SBGN-ML maps in Node.js and browsers with WebAssembly",
+  "keywords": ["sbgn", "sbgn-ml", "systems-biology", "webassembly", "svg", "png"],
+  "homepage": "https://matthiaskoenig.github.io/libsbgnpy/core/#javascript",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/matthiaskoenig/libsbgnpy.git",
+    "directory": "js"
+  },
   "type": "module",
   "license": "MIT",
+  "types": "./index.d.mts",
   "exports": "./index.mjs",
   "files": [
     "index.mjs",
     "index.d.mts",
-    "runtime"
+    "runtime/libsbgn-core.wasm",
+    "runtime/LICENSE*",
+    "runtime/THIRD-PARTY.txt"
   ],
   "scripts": {
     "build": "node build.mjs",
+    "prepack": "npm run build",
     "test": "node --test --test-reporter=dot test/*.test.mjs",
     "test:browser": "node test/browser.mjs"
   },

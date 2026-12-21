@@ -6,6 +6,7 @@
 Create a pathway, edit an existing map or check an SBGN-ML file. [libsbgn-core](core.md) provides the Rust API and powers Python and JavaScript. It supports Process Description, Activity Flow and Entity Relationship.
 
 [Create a map](core.md){ .md-button .md-button--primary }
+[Install packages](installation.md){ .md-button }
 [Read a file](io.md){ .md-button }
 [Browse the map gallery](gallery.md){ .md-button }
 
