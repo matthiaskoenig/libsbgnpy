@@ -48,8 +48,7 @@ The model and validation crate can still be used independently.
 
 ## JavaScript
 
-Install the [WASM bindings](core.md#javascript) with `npm install libsbgn-wasm`.
-The same calls work in Node.js and the browser.
+[Install the WASM bindings](core.md#javascript) and load the engine once. The same calls work in Node.js and the browser.
 
 ```js
 import {createLibSbgn} from "libsbgn-wasm";
