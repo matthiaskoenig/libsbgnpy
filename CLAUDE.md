@@ -4,7 +4,7 @@ This file provides guidance when working with code in this repository.
 
 ## Project
 
-`libsbgnpy` provides Python bindings for SBGN-ML, reading, writing, validation and local SVG and PNG rendering. The package uses maturin and requires Python >= 3.11.5. Runtime dependencies are `xsdata`, `lxml` and `rich`.
+`libsbgnpy` provides Python bindings for SBGN-ML, reading, writing, validation and local SVG and PNG rendering. The package uses maturin and requires Python >= 3.12. Runtime dependencies are `xsdata`, `lxml` and `rich`.
 
 ## Commands
 
@@ -17,7 +17,7 @@ uv run pre-commit install
 pytest                                    # all tests
 pytest tests/test_io.py                   # single file
 pytest tests/test_io.py::test_upconvert   # single test
-tox r -e py3.14                           # single tox env (py3.11-3.15 available)
+tox r -e py3.14                           # single tox env (py3.12-3.15 available)
 tox run-parallel                          # full matrix + ty, run before opening a pull request
 
 # lint / format / types

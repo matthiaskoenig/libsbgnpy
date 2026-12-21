@@ -1,6 +1,14 @@
 # Working with the Rust core
 
-`libsbgn-core` reads and writes SBGN-ML, resolves specification versions and validates maps. Python, Pyodide and JavaScript use the same Rust engine. Try the [browser scratchpad](pyodide.md) or [install libsbgnpy](installation.md) 0.9.0 or later.
+`libsbgn-core` reads and writes SBGN-ML, resolves specification versions and validates maps. Python, Pyodide and JavaScript use the same Rust engine. [Install the packages](installation.md) or try the [browser scratchpad](pyodide.md). The Python wheel and JavaScript package include the renderer. In Rust, add the renderer separately when you need images.
+
+| Operation | Python | [Rust](#rust) | [JavaScript](#javascript) |
+| --- | --- | --- | --- |
+| Create a map | `core.MapBuilder` | `MapBuilder::new` | `sbgn.mapBuilder` |
+| Parse and serialize XML | `core.read`, `core.write` | `read`, `write` | `sbgn.read`, `sbgn.write` |
+| Check a map | `core.validate` | `validate` | `sbgn.validate` |
+| Draw an SVG | `core.render_svg` | `Renderer::render_svg` | `sbgn.renderSvg` |
+| Draw a PNG | `core.render_png` | `Renderer::render_png` | `sbgn.renderPng` |
 
 ## Create and edit a map
 
@@ -76,7 +84,7 @@ Each finding has a severity, code, message, optional element ID and one-based so
 
 ## Rust
 
-Add the crate with `cargo add libsbgn-core@0.1.0`. `read_file` honors the BOM and encoding declaration. `read` accepts decoded text. Both return owned documents.
+With Rust 1.90 or later, run `cargo add libsbgn-core` for the [document API](https://docs.rs/libsbgn-core/). Add [libsbgn-render](https://docs.rs/libsbgn-render/) with `cargo add libsbgn-render` for [SVG and PNG](images.md#rust). `read_file` honors the BOM and encoding declaration. `read` accepts decoded text. Both return owned documents.
 
 ```rust
 use libsbgn_core::{MapBuilder, validate, write};
@@ -96,10 +104,10 @@ fn main() -> Result<(), String> {
 
 ## JavaScript
 
-Build the [WebAssembly package](https://github.com/matthiaskoenig/libsbgnpy/tree/develop/js) and import the loader once. Each instance owns its memory.
+Run `npm install libsbgn-wasm`. For a pinned build, install the [release tarball](https://github.com/matthiaskoenig/libsbgnpy/releases/tag/libsbgn-wasm-0.1.0) with `npm install ./libsbgn-wasm-0.1.0.tgz`. The package includes the compiled WebAssembly module and TypeScript declarations. Save this example as `map.mjs` and run `node map.mjs`. Initialize once and reuse the instance for synchronous operations.
 
 ```js
-import {createLibSbgn} from "./js/index.mjs";
+import {createLibSbgn} from "libsbgn-wasm";
 
 const sbgn = await createLibSbgn();
 const doc = sbgn.mapBuilder("activity", "AF")
@@ -109,4 +117,8 @@ const doc = sbgn.mapBuilder("activity", "AF")
   .build();
 console.log(sbgn.mapLanguage(doc.maps[0]));
 console.log(sbgn.validate(sbgn.write(doc)));
+const svg = sbgn.renderSvg(doc);
+const png = sbgn.renderPng(doc, {width: 1200});
 ```
+
+For a browser without a bundler, serve `index.mjs` and its sibling `runtime/` directory from `node_modules/libsbgn-wasm/`. Import the served `index.mjs` URL in a module script. If the binary lives elsewhere, pass its URL to `createLibSbgn`. Each instance owns its memory. See the [package guide](https://github.com/matthiaskoenig/libsbgnpy/tree/develop/js) for additional loading options.

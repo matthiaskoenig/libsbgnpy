@@ -7,7 +7,7 @@ name = "libsbgnpy"
 version = "0.10.0"
 description = "Create, edit and validate SBGN-ML maps in Python with the libsbgn-core Rust engine."
 readme = "README.md"
-requires-python = ">=3.11.5"
+requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE", "crates/render/assets/*.txt"]
 authors = [
@@ -20,7 +20,6 @@ classifiers = [
 	"Development Status :: 4 - Beta",
 	"Intended Audience :: Science/Research",
 	"Operating System :: OS Independent",
-	"Programming Language :: Python :: 3.11",
 	"Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",

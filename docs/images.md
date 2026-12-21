@@ -33,7 +33,7 @@ and `core.render_png(doc)`. The return values are a string and bytes respectivel
 
 ## Rust
 
-Use the `libsbgn-render` crate in the workspace alongside `libsbgn-core`.
+Install the document model and renderer with `cargo add libsbgn-core libsbgn-render`.
 
 ```rust
 use libsbgn_render::{Renderer, Theme};
@@ -48,10 +48,13 @@ The model and validation crate can still be used independently.
 
 ## JavaScript
 
-Build the [WASM bindings](https://github.com/matthiaskoenig/libsbgnpy/tree/develop/js).
+Install the [WASM bindings](core.md#javascript) with `npm install libsbgn-wasm`.
 The same calls work in Node.js and the browser.
 
 ```js
+import {createLibSbgn} from "libsbgn-wasm";
+
+const sbgn = await createLibSbgn();
 const doc = sbgn.read(xml);
 const svg = sbgn.renderSvg(doc, {theme: "colorful", padding: 20});
 const png = sbgn.renderPng(doc, {width: 1200, background: "transparent"});

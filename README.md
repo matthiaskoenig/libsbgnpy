@@ -14,9 +14,16 @@
 
 `libsbgn-core` implements [Systems Biology Graphical Notation](https://sbgn.github.io/) document creation, editing and validation in Rust. Use it through native Python, JavaScript and WebAssembly, or the Pyodide scratchpad. The original Python dataclasses remain available.
 
+| Language | Install | What you get |
+| --- | --- | --- |
+| [Python](#python) | `uv add libsbgnpy` | Native extension, Python dictionaries and dataclasses, SVG and PNG |
+| [Rust](#rust) | `cargo add libsbgn-core` | Typed documents, XML I/O, map builder and validation |
+| [Rust rendering](https://docs.rs/libsbgn-render/) | `cargo add libsbgn-render` | SVG and PNG for documents from the core crate |
+| [JavaScript and TypeScript](#javascript-and-typescript) | `npm install libsbgn-wasm` | WebAssembly engine, type declarations and rendering for Node.js and browsers |
+
 ## Python
 
-Install with `uv add libsbgnpy` or `pip install libsbgnpy`. The platform wheels include the Rust engine. Building from source requires Rust 1.90 or later with Cargo.
+The development branch supports Python 3.12 through 3.15. Install the latest release with `uv add libsbgnpy` or `pip install libsbgnpy`. The platform wheels include the Rust engine. Building from source requires Rust 1.90 or later with Cargo.
 
 ```python
 from libsbgnpy import core
@@ -62,6 +69,27 @@ fn main() -> Result<(), String> {
     Ok(())
 }
 ```
+
+Add `libsbgn-render` to draw the same document with `libsbgn_render::Renderer::new().render_svg(&m.build())?`. See the [rendering examples](https://matthiaskoenig.github.io/libsbgnpy/images/#rust).
+
+## JavaScript and TypeScript
+
+Install with `npm install libsbgn-wasm`. For a pinned build, install the [release tarball](https://github.com/matthiaskoenig/libsbgnpy/releases/tag/libsbgn-wasm-0.1.0) with `npm install ./libsbgn-wasm-0.1.0.tgz`. Save this ES module as `map.mjs` and run `node map.mjs`. The package includes the compiled engine and TypeScript declarations.
+
+```js
+import {createLibSbgn} from "libsbgn-wasm";
+
+const sbgn = await createLibSbgn();
+const doc = sbgn.mapBuilder("activity", "AF")
+  .glyph("a", "biological activity", {label: "Signal", x: 0, y: 0})
+  .glyph("b", "biological activity", {label: "Response", x: 180, y: 0})
+  .connect("a", "b", "positive influence")
+  .build();
+console.log(sbgn.validate(sbgn.write(doc)));
+console.log(sbgn.renderSvg(doc));
+```
+
+## Documentation and development
 
 Start with the [core guide](https://matthiaskoenig.github.io/libsbgnpy/core/), [JavaScript bindings](https://github.com/matthiaskoenig/libsbgnpy/tree/develop/js) or [browser scratchpad](https://matthiaskoenig.github.io/libsbgnpy/pyodide/). To run this checkout, install Rust, then run `uv sync --extra dev` and `cargo test --workspace`. See [the development guide](https://github.com/matthiaskoenig/libsbgnpy/blob/develop/docs/development.md#documentation) to build the scratchpad.
 

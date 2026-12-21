@@ -9,7 +9,7 @@ from dataclasses import is_dataclass
 from enum import Enum
 from functools import cache
 from pathlib import Path
-from typing import Any, TypeVar, get_args, get_origin, get_type_hints
+from typing import Any, get_args, get_origin, get_type_hints
 
 from lxml import etree
 from xsdata.exceptions import ParserError
@@ -122,7 +122,6 @@ _NAMES = {
     "stop_color": "color",
     "vtext_anchor": "vertical_text_anchor",
 }
-_T = TypeVar("_T")
 
 
 @cache
@@ -137,7 +136,7 @@ def _fields(cls: type) -> list[tuple[str, str, type, bool]]:
     return result
 
 
-def _bind(cls: type[_T], data: Any) -> _T:
+def _bind[T](cls: type[T], data: Any) -> T:
     """Build the compatibility object tree, retaining unknown enum values."""
     if issubclass(cls, Enum):
         try:

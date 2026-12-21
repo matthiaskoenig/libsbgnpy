@@ -70,7 +70,7 @@ A single sync creates the virtual environment in `.venv`, installs `libsbgnpy` i
 uv sync --extra dev
 ```
 
-The `dev` extra contains everything used below, i.e., pytest, ruff, ty, tox, pre-commit, zensical and bump-my-version, so nothing has to be installed separately. The python version is taken from `.python-version` (currently 3.14); to work against the oldest supported version instead use `uv sync --extra dev --python 3.11`, which replaces the environment.
+The `dev` extra contains everything used below, i.e., pytest, ruff, ty, tox, pre-commit, zensical and bump-my-version, so nothing has to be installed separately. The python version is taken from `.python-version` (currently 3.14); to work against the oldest supported version instead use `uv sync --extra dev --python 3.12`, which replaces the environment.
 
 The tools are then run either with `uv run <command>`, which uses the environment without activating it, or from the activated environment:
 
@@ -118,7 +118,7 @@ uv run python scripts/benchmark_io.py
 
 The tests are written with pytest, tox runs them against every supported python version.
 
-The tox environments are named after the interpreter (`py3.11` to `py3.15`, see `envlist` in `tox.ini`), a single one is run with
+The tox environments are named after the interpreter (`py3.12` to `py3.15`, see `envlist` in `tox.ini`), a single one is run with
 ```bash
 tox r -e py3.15
 ```
@@ -127,9 +127,9 @@ and the complete matrix, including the `ty` environment, in parallel with
 tox run-parallel
 ```
 
-This needs the interpreters to be available, which uv installs with `uv python install 3.11 3.12 3.13 3.14 3.15`. It is the complete test and is run before a pull request is opened: continuous integration runs only `py3.14`, on linux, macos and windows, as `uvx --with tox-uv tox -e py3.14 -- -n auto --durations=15`, i.e., with the tests distributed over the cores of the runner by pytest-xdist and the 15 slowest tests listed. What follows `--` is passed on to pytest, so `tox r -e py3.14 -- -n auto` does the same locally.
+This needs the interpreters to be available, which uv installs with `uv python install 3.12 3.13 3.14 3.15`. It is the complete test and is run before a pull request is opened: continuous integration runs only `py3.14`, on linux, macos and windows, as `uvx --with tox-uv tox -e py3.14 -- -n auto --durations=15`, i.e., with the tests distributed over the cores of the runner by pytest-xdist and the 15 slowest tests listed. What follows `--` is passed on to pytest, so `tox r -e py3.14 -- -n auto` does the same locally.
 
-Python 3.15 is tested using the available prerelease until its final release. The default development, documentation and release environments remain on Python 3.14.
+The default development, documentation and release environments remain on Python 3.14.
 
 To run the tests directly against the development environment use
 
@@ -234,15 +234,35 @@ uv run python scripts/generate_bindings.py
 
 ## Release
 
-### Rust core
+### Rust crates
 
-The crate uses the workspace version in `Cargo.toml`. Prepare the version, lockfile and
-`release-notes/libsbgn-core-X.Y.Z.md` together in a pull request against `develop`.
-Run `cargo test --locked --workspace` and `cargo publish --dry-run --locked -p libsbgn-core`.
+The `libsbgn-core` and `libsbgn-render` crates use the workspace version in `Cargo.toml`.
+Prepare the version, lockfile and `release-notes/<crate>-X.Y.Z.md` for each crate
+being released in a pull request against `develop`. Run `cargo test --locked --workspace`
+and `cargo publish --dry-run --locked -p <crate>`. The renderer needs a compatible
+core on crates.io. Publish the core first when updating both.
+
 After the checks pass and the pull request merges, check out the merged commit on
-`develop` and run `cargo publish --locked -p libsbgn-core`. Create the GitHub release
-at that commit with the tag `libsbgn-core-X.Y.Z` and the matching notes. Only numeric
-tags start the Python release workflow.
+`develop` and run `cargo publish --locked -p <crate>`. Create the GitHub release
+at that commit with the tag `<crate>-X.Y.Z` and matching notes. Only numeric tags
+start the Python release workflow.
+
+### JavaScript package
+
+The `libsbgn-wasm` npm package ships the compiled WebAssembly module and TypeScript
+declarations. The Rust adapter in `crates/wasm` is internal. Update the version in
+`js/package.json` and its npm lockfile together with `release-notes/libsbgn-wasm-X.Y.Z.md`.
+Install the `wasm32-unknown-unknown` target. From `js/` on the merged commit, run
+
+```sh
+npm ci
+npm pack
+npm test
+npm publish ./libsbgn-wasm-X.Y.Z.tgz --access public
+```
+
+Replace `X.Y.Z` with the release version. The prepack script rebuilds the binary.
+Attach the tested tarball to the GitHub release tagged `libsbgn-wasm-X.Y.Z`.
 
 ### Python package
 

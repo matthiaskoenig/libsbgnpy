@@ -3,7 +3,7 @@ line-length = 88
 indent-width = 4
 
 # oldest supported version, see `project.requires-python`
-target-version = "py311"
+target-version = "py312"
 
 
 [lint]

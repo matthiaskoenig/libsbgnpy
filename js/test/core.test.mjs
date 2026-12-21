@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
-import {createLibSbgn, SbgnError} from "../index.mjs";
+import {createLibSbgn, SbgnError} from "libsbgn-wasm";
 
 const sbgn = await createLibSbgn();
 const model = {maps: [{id: "m", language: "process description", glyphs: [{

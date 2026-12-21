@@ -45,8 +45,13 @@ jobs:
         run: |
           rustup target add wasm32-unknown-unknown
           npm ci --prefix js
-          npm run build --prefix js
-          npm test --prefix js
+          # Packing builds the WASM and scratchpad. Test the files users install.
+          consumer=$(mktemp -d)
+          (cd js && npm pack --pack-destination "$consumer")
+          cp js/test/*.test.mjs "$consumer/"
+          cd "$consumer"
+          npm install --offline --ignore-scripts --no-audit --no-fund ./libsbgn-wasm-*.tgz
+          node --test --test-reporter=dot *.test.mjs
       - name: Render the map gallery
         run: uv run --locked python scripts/render_gallery.py --site
       - name: Build the documentation

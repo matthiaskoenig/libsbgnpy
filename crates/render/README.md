@@ -2,6 +2,12 @@
 
 Draw Process Description, Activity Flow and Entity Relationship maps as SVG and PNG using the coordinates in an SBGN-ML document. The same renderer runs in Rust, the Python extension and WebAssembly.
 
+Install both crates with Rust 1.90 or later. [libsbgn-core](https://docs.rs/libsbgn-core/) provides the document model and [libsbgn-render](https://docs.rs/libsbgn-render/) draws it.
+
+```sh
+cargo add libsbgn-core libsbgn-render
+```
+
 ```rust
 use libsbgn_core::MapBuilder;
 use libsbgn_render::{Renderer, Style, Theme};

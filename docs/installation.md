@@ -1,8 +1,24 @@
 # Installation
 
-`libsbgnpy` requires python >= 3.11.5 and is available from [pypi](https://pypi.python.org/pypi/libsbgnpy).
+Choose a binding for the same SBGN-ML engine. All three support creating maps, reading and writing XML, validation and local rendering. See the [language examples](core.md) or try the [browser scratchpad](pyodide.md) without installing anything.
 
-## With uv
+| Language | Install | Example |
+| --- | --- | --- |
+| Python | `uv add libsbgnpy` | [Build a map](core.md#create-and-edit-a-map) |
+| Rust | `cargo add libsbgn-core libsbgn-render` | [Use the typed model](core.md#rust) |
+| JavaScript or TypeScript | `npm install libsbgn-wasm` | [Load WebAssembly](core.md#javascript) |
+
+To install the JavaScript package directly from the GitHub release, run
+
+```sh
+npm install https://github.com/matthiaskoenig/libsbgnpy/releases/download/libsbgn-wasm-0.1.0/libsbgn-wasm-0.1.0.tgz
+```
+
+## Python
+
+The development branch supports Python 3.12 through 3.15. For Python 3.11.5 or later in the 3.11 series, use [libsbgnpy 0.10.0](https://pypi.org/project/libsbgnpy/0.10.0/).
+
+### With uv
 
 [uv](https://docs.astral.sh/uv/) is the recommended way to install the package. In a project it is added as a dependency, which resolves and locks it together with the rest of the environment:
 
@@ -17,13 +33,13 @@ uv venv
 uv pip install libsbgnpy
 ```
 
-## With pip
+### With pip
 
 ```bash
 pip install libsbgnpy
 ```
 
-## Development version
+### Development version
 
 The current state of the `develop` branch is installed directly from GitHub:
 
@@ -37,11 +53,11 @@ or, with pip,
 pip install git+https://github.com/matthiaskoenig/libsbgnpy.git@develop
 ```
 
-## Dependencies
+### Dependencies
 
 Platform wheels include the Rust engine. A source build, including a Git checkout, requires Rust 1.90 or later with Cargo. The Python compatibility API uses xsdata dataclasses and lxml for wildcard XML and legacy parsing. Since 0.10.0, libsbgnpy draws PNG and SVG images locally with Rust. Rich formats example output. The browser [scratchpad](pyodide.md) runs without a local installation.
 
-## Logging
+### Logging
 
 `libsbgnpy` does not configure logging. It logs to loggers below the `libsbgnpy` logger and leaves handlers, levels and formatting to the application, so the messages of the package stay under your control:
 
