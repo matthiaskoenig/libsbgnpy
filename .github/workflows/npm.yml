@@ -1,0 +1,124 @@
+name: Publish libsbgn-wasm
+
+on:
+  push:
+    branches: [develop]
+    paths: [js/package.json]
+  workflow_dispatch:
+    inputs:
+      archive_sha256:
+        description: SHA-256 to reuse an existing GitHub release archive instead of packing
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-libsbgn-wasm
+  cancel-in-progress: false
+
+jobs:
+  package:
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check for an unpublished stable version
+        id: version
+        run: |
+          version=$(node -p "require('./js/package.json').version")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="libsbgn-wasm-$version"
+          test -s "release-notes/$tag.md"
+          # Dependency updates also change package.json. Never republish or roll back latest.
+          latest=$(npm view libsbgn-wasm version --prefer-online)
+          if [[ "$latest" == "$version" ]]; then
+            echo "$tag is already published"
+            exit 0
+          fi
+          printf '%s\n' "$latest" "$version" | sort -VC
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Pack or verify the existing release archive
+        if: steps.version.outputs.tag
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          SHA256: ${{ inputs.archive_sha256 }}
+        run: |  # zizmor: ignore[adhoc-packages]
+          mkdir package
+          if [[ -n "$SHA256" ]]; then
+            [[ "$SHA256" =~ ^[0-9a-f]{64}$ ]]
+            curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$TAG.tgz" -o "package/$TAG.tgz"
+            echo "$SHA256  package/$TAG.tgz" | sha256sum --check
+          else
+            rustup target add wasm32-unknown-unknown
+            npm ci --prefix js
+            (cd js && npm pack --pack-destination ../package)
+          fi
+          cp "release-notes/$TAG.md" package/
+          consumer=$(mktemp -d)
+          cp js/test/*.test.mjs "$consumer/"
+          cd "$consumer"
+          # Only install the local archive, offline with lifecycle scripts disabled.
+          npm install --offline --ignore-scripts --no-audit --no-fund "$GITHUB_WORKSPACE/package/$TAG.tgz"
+          actual=$(node -p "const p=require('./node_modules/libsbgn-wasm/package.json'); p.name+'-'+p.version")
+          test "$actual" = "$TAG"
+          node --test *.test.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: steps.version.outputs.tag
+        with:
+          name: npm-package
+          path: package/
+          if-no-files-found: error
+
+  publish:
+    needs: package
+    if: needs.package.outputs.tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: npm-package
+      - name: Publish with npm trusted publishing
+        run: npm publish ./libsbgn-wasm-*.tgz --ignore-scripts --access public --provenance
+
+  release:
+    needs: [package, publish]
+    if: "!inputs.archive_sha256"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: npm-package
+      - uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3  # v3.0.4
+        with:
+          tag_name: ${{ needs.package.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: libsbgn-wasm ${{ needs.package.outputs.version }}
+          body_path: ${{ needs.package.outputs.tag }}.md
+          files: ${{ needs.package.outputs.tag }}.tgz
+          fail_on_unmatched_files: true
+          make_latest: false
