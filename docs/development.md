@@ -252,17 +252,24 @@ start the Python release workflow.
 The `libsbgn-wasm` npm package ships the compiled WebAssembly module and TypeScript
 declarations. The Rust adapter in `crates/wasm` is internal. Update the version in
 `js/package.json` and its npm lockfile together with `release-notes/libsbgn-wasm-X.Y.Z.md`.
-Install the `wasm32-unknown-unknown` target. From `js/` on the merged commit, run
 
-```sh
-npm ci
-npm pack
-npm test
-npm publish ./libsbgn-wasm-X.Y.Z.tgz --access public
-```
+Merge the release pull request into `develop`. A change to `js/package.json` starts
+[`npm.yml`](https://github.com/matthiaskoenig/libsbgnpy/actions/workflows/npm.yml).
+The workflow skips an already published version and refuses a downgrade. For a new
+stable version it builds the WebAssembly module, installs the archive in a clean
+directory and runs the Node tests. It publishes that archive to npm with provenance,
+then creates the GitHub release and attaches the same archive.
 
-Replace `X.Y.Z` with the release version. The prepack script rebuilds the binary.
-Attach the tested tarball to the GitHub release tagged `libsbgn-wasm-X.Y.Z`.
+The [npm trusted publisher](https://docs.npmjs.com/trusted-publishers/) for
+`libsbgn-wasm` authorizes GitHub Actions in `matthiaskoenig/libsbgnpy`, workflow
+`npm.yml`, environment `npm`, with **Publish** enabled. Only `develop` can deploy
+to this environment. Only the publish job can request an OIDC token. No npm
+secret or per-release approval is needed.
+
+If publication fails, rerun the failed job. To publish an existing GitHub release
+that is missing from npm, select **Run workflow** on `develop` and enter the
+verified SHA-256 of the matching `libsbgn-wasm-X.Y.Z.tgz` in `archive_sha256`.
+The workflow checks the digest and tests that archive without replacing the release.
 
 ### Python package
 
