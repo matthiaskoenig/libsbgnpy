@@ -6,17 +6,15 @@ Choose a binding for the same SBGN-ML engine. All three support creating maps, r
 | --- | --- | --- |
 | Python | `uv add libsbgnpy` | [Build a map](core.md#create-and-edit-a-map) |
 | Rust | `cargo add libsbgn-core libsbgn-render` | [Use the typed model](core.md#rust) |
-| JavaScript or TypeScript | [Download the package](https://github.com/matthiaskoenig/libsbgnpy/releases/download/libsbgn-wasm-0.1.0/libsbgn-wasm-0.1.0.tgz), then `npm install ./libsbgn-wasm-0.1.0.tgz` | [Load WebAssembly](core.md#javascript) |
+| JavaScript or TypeScript | `npm install libsbgn-wasm` | [Load WebAssembly](core.md#javascript) |
 
 ## JavaScript and TypeScript
 
-Download [libsbgn-wasm-0.1.0.tgz](https://github.com/matthiaskoenig/libsbgnpy/releases/download/libsbgn-wasm-0.1.0/libsbgn-wasm-0.1.0.tgz) from the GitHub release and save it in your project directory. Install the local file with npm.
+The [libsbgn-wasm](https://www.npmjs.com/package/libsbgn-wasm) package includes the WebAssembly engine, bundled font and TypeScript declarations. You can use it in Node.js or a browser without installing Rust.
 
 ```sh
-npm install ./libsbgn-wasm-0.1.0.tgz
+npm install libsbgn-wasm
 ```
-
-If you commit `package.json` and the lockfile, include the tarball so other installations can resolve the local dependency.
 
 ## Python
 

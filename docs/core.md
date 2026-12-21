@@ -104,7 +104,7 @@ fn main() -> Result<(), String> {
 
 ## JavaScript
 
-Download [libsbgn-wasm-0.1.0.tgz](https://github.com/matthiaskoenig/libsbgnpy/releases/download/libsbgn-wasm-0.1.0/libsbgn-wasm-0.1.0.tgz) from the GitHub release. In the directory containing the file, run `npm install ./libsbgn-wasm-0.1.0.tgz`.
+Install [libsbgn-wasm](https://www.npmjs.com/package/libsbgn-wasm) with `npm install libsbgn-wasm`.
 
 The package includes the compiled WebAssembly module and TypeScript declarations. Save this example as `map.mjs` and run `node map.mjs`. Initialize once and reuse the instance for synchronous operations.
 

@@ -19,7 +19,7 @@
 | [Python](#python) | `uv add libsbgnpy` | Native extension, Python dictionaries and dataclasses, SVG and PNG |
 | [Rust](#rust) | `cargo add libsbgn-core` | Typed documents, XML I/O, map builder and validation |
 | [Rust rendering](https://docs.rs/libsbgn-render/) | `cargo add libsbgn-render` | SVG and PNG for documents from the core crate |
-| [JavaScript and TypeScript](#javascript-and-typescript) | [Download the package](https://github.com/matthiaskoenig/libsbgnpy/releases/download/libsbgn-wasm-0.1.0/libsbgn-wasm-0.1.0.tgz), then `npm install ./libsbgn-wasm-0.1.0.tgz` | WebAssembly engine, type declarations and rendering for Node.js and browsers |
+| [JavaScript and TypeScript](#javascript-and-typescript) | `npm install libsbgn-wasm` | WebAssembly engine, type declarations and rendering for Node.js and browsers |
 
 ## Python
 
@@ -74,7 +74,7 @@ Add `libsbgn-render` to draw the same document with `libsbgn_render::Renderer::n
 
 ## JavaScript and TypeScript
 
-Download [libsbgn-wasm-0.1.0.tgz](https://github.com/matthiaskoenig/libsbgnpy/releases/download/libsbgn-wasm-0.1.0/libsbgn-wasm-0.1.0.tgz) from the GitHub release. In the directory containing the file, run `npm install ./libsbgn-wasm-0.1.0.tgz`.
+Install [libsbgn-wasm](https://www.npmjs.com/package/libsbgn-wasm) with `npm install libsbgn-wasm`.
 
 Save this ES module as `map.mjs` and run `node map.mjs`. The package includes the compiled engine and TypeScript declarations.
 
