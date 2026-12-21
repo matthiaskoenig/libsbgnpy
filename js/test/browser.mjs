@@ -124,6 +124,17 @@ assert Path("map.png").read_bytes()[1:4] == b"PNG"`);
   assert.match(await svg.locator('[data-sbgn-id="a"] > g').first().getAttribute("fill"), /^url\(#sbgn-preview-/);
   await examples.selectOption("Find a validation error");
   await finished(/error.*chemical/is, "findings");
+  await editor.fill(`from libsbgnpy import ARC_CLASSES, GLYPH_CLASSES, ArcClass, GlyphClass, MapBuilder, MapLanguage
+af = MapLanguage.ACTIVITY_FLOW
+assert GlyphClass.BIOLOGICAL_ACTIVITY in GLYPH_CLASSES[af]
+assert ArcClass.POSITIVE_INFLUENCE in ARC_CLASSES[af]
+m = MapBuilder("m", "PD")
+a = m.glyph("a", GlyphClass.BIOLOGICAL_ACTIVITY, x=0, y=0)
+b = m.glyph("b", "phenotype", x=150, y=0)
+m.connect(a, b, ArcClass.POSITIVE_INFLUENCE)
+doc = m.build()`);
+  await finished(/class\.language.*biological activity.*class\.language.*positive influence/is, "findings");
+  assert.match(await panel("xml").textContent(), /positive influence/);
   await examples.selectOption("Compare checks");
   await finished(/validate_schematron/, "console");
   await examples.selectOption("Edit a label");
@@ -167,6 +178,7 @@ assert Path("map.png").read_bytes()[1:4] == b"PNG"`);
     ['m.glyph("substrate", "simple chemical", x=0, y=0)\nm.connect("sub', "substrate"],
     ["core.get_by", "get_by_id"],
     ["from libsbgnpy import MapBui", "MapBuilder"],
+    ["from libsbgnpy import GLYPH_CL", "GLYPH_CLASSES"],
   ]) {
     await editor.fill(prefix);
     await editor.press("Control+End");

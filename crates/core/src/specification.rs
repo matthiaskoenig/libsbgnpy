@@ -84,13 +84,15 @@ pub(crate) fn check(doc: &Document<'_>) -> Vec<Issue> {
         let vocab = &data.languages[lang];
         for node in crate::references::elements(map) {
             let tag = node.tag_name().name();
-            let classes = match tag {
-                "glyph" => &vocab.glyphs,
-                "arc" => &vocab.arcs,
-                _ => continue,
-            };
+            if !matches!(tag, "glyph" | "arc") {
+                continue;
+            }
             let Some(kind) = node.attribute("class") else {
                 continue;
+            };
+            let supports = |v: &Vocabulary| {
+                let classes = if tag == "glyph" { &v.glyphs } else { &v.arcs };
+                classes.iter().any(|k| k == kind)
             };
             let name = node.attribute("id").unwrap_or("?");
             if tag == "glyph" && vocab.deprecated.iter().any(|k| k == kind) {
@@ -99,10 +101,22 @@ pub(crate) fn check(doc: &Document<'_>) -> Vec<Issue> {
                     format!("map '{id}': glyph '{name}' has the deprecated class '{kind}'"),
                     node,
                 ));
-            } else if !classes.iter().any(|k| k == kind)
-                && schema::enumeration(tag, "class").contains(&kind)
-            {
-                result.push(Issue::error("class.language", format!("map '{id}': {tag} '{name}' has the class '{kind}', which is no {tag} class of {lang}"),node));
+            } else if !supports(vocab) && schema::enumeration(tag, "class").contains(&kind) {
+                let supported = data
+                    .languages
+                    .iter()
+                    .filter(|(_, v)| supports(v))
+                    .map(|(language, v)| format!("{language} ({})", v.abbreviation))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                result.push(Issue::error(
+                    "class.language",
+                    format!(
+                        "map '{id}': {tag} '{name}' has the class '{kind}', which is invalid for {lang} ({}). Valid in {supported}.",
+                        vocab.abbreviation
+                    ),
+                    node,
+                ));
             }
         }
     }

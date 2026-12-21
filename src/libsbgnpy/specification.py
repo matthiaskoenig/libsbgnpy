@@ -32,9 +32,10 @@ import logging
 from dataclasses import dataclass
 
 from libsbgnpy import core
+from libsbgnpy.core import _catalogue, _languages
 from libsbgnpy.io import write_sbgn_to_string
+from libsbgnpy.sbgn import ArcClass as ArcClass
 from libsbgnpy.sbgn import (
-    ArcClass,
     GlyphClass,
     Map,
     MapLanguage,
@@ -72,8 +73,6 @@ class Specification:
         return f"{LANGUAGE_ABBREVIATIONS[self.language]} L{self.level}V{self.version}"
 
 
-_catalogue = core.specifications()
-_languages = {MapLanguage(key): value for key, value in _catalogue["languages"].items()}
 LANGUAGE_ABBREVIATIONS = {
     lang: info["abbreviation"] for lang, info in _languages.items()
 }
@@ -82,13 +81,8 @@ LATEST_MAP_VERSIONS = {
 }
 # Compatibility with releases through 0.10.0.
 LATEST = LATEST_MAP_VERSIONS
-GLYPH_CLASSES = {
-    lang: frozenset(map(GlyphClass, info["glyphs"]))
-    for lang, info in _languages.items()
-}
-ARC_CLASSES = {
-    lang: frozenset(map(ArcClass, info["arcs"])) for lang, info in _languages.items()
-}
+GLYPH_CLASSES = core.GLYPH_CLASSES
+ARC_CLASSES = core.ARC_CLASSES
 DEPRECATED_GLYPH_CLASSES = {
     lang: frozenset(map(GlyphClass, info["deprecated"]))
     for lang, info in _languages.items()

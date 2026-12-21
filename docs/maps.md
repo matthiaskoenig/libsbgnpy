@@ -27,6 +27,21 @@ An empty list means the checks found no problems. To try a change, set `product.
 - **Connect endpoints.** Use returned glyphs, IDs or a mix. Create both endpoints first. An object connection follows changes to the glyph ID before building. A string refers to that exact ID.
 - **Edit before building.** Keep the returned object or use `m["b"]` or `m[2]` to retrieve it. Give an arc an explicit ID to look it up before building. Rust assigns omitted arc IDs during the build.
 
+## Choose classes for a map language
+
+Use `GLYPH_CLASSES` and `ARC_CLASSES` to look up the available enum values for each `MapLanguage`. These dictionaries are also available in the [browser scratchpad](pyodide.md).
+
+```python
+from libsbgnpy import ARC_CLASSES, GLYPH_CLASSES, ArcClass, GlyphClass, MapLanguage
+
+af = MapLanguage.ACTIVITY_FLOW
+assert GlyphClass.BIOLOGICAL_ACTIVITY in GLYPH_CLASSES[af]
+assert ArcClass.POSITIVE_INFLUENCE in ARC_CLASSES[af]
+print(sorted(g.value for g in GLYPH_CLASSES[af]))
+```
+
+The builder accepts recognized SBGN classes so you can inspect the whole map even when a class belongs to another language. Run `core.check(core.write(doc))` or `core.validate(core.write(doc))` to see all mismatches. Each `class.language` error identifies the element and lists the languages that support its class. The scratchpad shows these errors in **Findings**. A misspelled or unknown class still raises `ValueError` at build time.
+
 ## Find and edit elements
 
 The document contains maps, glyphs, arcs and ports in their original order. Use a string ID to select a direct child or an integer to select by position. Both forms return the same object.
